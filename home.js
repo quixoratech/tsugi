@@ -26,7 +26,11 @@ async function loadHero() {
 /* Only the picture on screen is fetched; the next one follows a few seconds later. */
 function heroImage(i) {
   const n = i % heroItems.length, el = $('hero').querySelectorAll('.hero-art img')[n];
-  if (el && !el.getAttribute('src')) el.src = heroArt(heroItems[n]);
+  if (el && !el.getAttribute('src')) {
+    el.fetchPriority = n === heroAt ? 'high' : 'low';
+    el.loading = n === heroAt ? 'eager' : 'lazy';
+    el.src = heroArt(heroItems[n]);
+  }
 }
 function showHero(i) {
   heroAt = (i + heroItems.length) % heroItems.length;

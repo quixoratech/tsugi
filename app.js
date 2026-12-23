@@ -81,7 +81,7 @@ const TABS = {
   season: { label: `${titleCase(nowSeason.season)} ${nowSeason.year}`, vars: { sort: ['POPULARITY_DESC'], season: nowSeason.season, year: nowSeason.year } },
   next: { label: `${titleCase(nextSeason.season)} ${nextSeason.year}`, vars: { sort: ['POPULARITY_DESC'], season: nextSeason.season, year: nextSeason.year } },
   added: { label: 'Newly added', vars: { sort: ['ID_DESC'] } },
-  free: { label: 'Watch free', vars: { sort: ['POPULARITY_DESC'], licensed: [13] } }, // 13 is YouTube on AniList
+  free: { label: 'Watch for Free on YouTube', vars: { sort: ['POPULARITY_DESC'], licensed: [13] } }, // 13 is YouTube on AniList
   top: { label: 'Top rated', vars: { sort: ['SCORE_DESC'] } },
 };
 

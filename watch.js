@@ -1,15 +1,26 @@
 'use strict';
-/* ---------- Watching: AniPM primary player + existing official YouTube fallback ---------- */
+/* ---------- Watching: AniPM primary player + separate official YouTube section ---------- */
 
 const HISTORY = 'tsugi-watch-v1';
 const https = u => String(u || '').replace(/^http:/, 'https:');
 
 function sources(m) {
-  return (m.externalLinks || []).filter(l => l.site === 'YouTube' && l.type === 'STREAMING' && !l.isDisabled).map(l => {
-    const listId = l.url.match(/[?&]list=([\w-]+)/)?.[1];
-    const video = l.url.match(/(?:[?&]v=|youtu\.be\/)([\w-]{11})/)?.[1];
-    return { key: listId || video, listId, video, url: https(l.url), name: [l.notes || 'YouTube', l.language].filter(Boolean).join(', ') };
-  }).filter(s => s.key);
+  // Keep every official YouTube streaming link, including channel links.
+  // Only direct videos/playlists can be embedded; channel links remain ordinary links.
+  return (m.externalLinks || [])
+    .filter(l => String(l.site || '').toLowerCase() === 'youtube'
+      && (!l.type || l.type === 'STREAMING') && !l.isDisabled && l.url)
+    .map(l => {
+      const url = https(l.url);
+      const listId = url.match(/[?&]list=([\w-]+)/)?.[1];
+      const video = url.match(/(?:[?&]v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/)?.[1];
+      const embedCapable = !!(listId || video);
+      return {
+        key: listId || video || url,
+        listId, video, embedCapable, url,
+        name: [l.notes || 'Official YouTube', l.language].filter(Boolean).join(', ')
+      };
+    });
 }
 const services = m => (m.externalLinks || []).filter(l => l.type === 'STREAMING' && !l.isDisabled && !sources({ externalLinks: [l] }).length);
 const epNumber = t => { const n = (t || '').match(/(?:episode|\bep\.?|#|第)\s*0*(\d{1,4})/i); return n ? +n[1] : null; };
@@ -185,7 +196,6 @@ async function initAniPM(id, requestedEpisode, run, seriesData) {
     episodes: true,
     adult: false,
     title: nameOf(now.m),
-    poster: now.m.coverImage?.large || now.m.coverImage?.extraLarge || '',
     aspectRatio: '16:9',
     theaterLayout: false,
     rememberSettings: true,
@@ -225,8 +235,12 @@ async function initAniPM(id, requestedEpisode, run, seriesData) {
 
 function showAniError(message) {
   $('trouble')?.remove();
-  const youtube = now?.srcs?.length ? '<button class="btn quiet" data-youtube-fallback>Try an official YouTube channel</button>' : '';
-  $('screen')?.insertAdjacentHTML('beforeend', `<div id="trouble" role="alert"><p>${esc(message)}</p><div class="d-links">${youtube}<button class="btn quiet" data-anipm-return>Retry AniPM</button></div></div>`);
+  const titleUrl = now?.m?.id ? `https://ani.pm/ani/${now.m.id}` : 'https://ani.pm/';
+  $('screen')?.insertAdjacentHTML('beforeend', `<div id="trouble" role="alert">
+    <p>${esc(message)}</p>
+    <p class="meta">If this is running inside an app preview or restricted WebView, test the published HTTPS site in Chrome. The host must allow cross-origin iframes. This site cannot override a frame-blocking response sent by AniPM.</p>
+    <div class="d-links"><button class="btn quiet" data-anipm-return>Retry AniPM</button><a class="btn quiet" href="${safeUrl(titleUrl)}" target="_blank" rel="noopener noreferrer">Open title on AniPM</a></div>
+  </div>`);
 }
 
 function returnToAniPM() {
@@ -261,7 +275,7 @@ async function openWatch(id, ep = 0) {
     known.set(m.id, m);
     document.title = `${nameOf(m)} · Tsugi`;
     const srcs = sources(m), also = services(m);
-    const eps = (m.streamingEpisodes || []).map(e => ({ ...e, n: epNumber(e.title) })).sort((a, b) => (a.n ?? 1e5) - (b.n ?? 1e5));
+    const eps = (m.streamingEpisodes || []).filter(e => String(e.site || '').toLowerCase() === 'youtube').map(e => ({ ...e, n: epNumber(e.title) })).sort((a, b) => (a.n ?? 1e5) - (b.n ?? 1e5));
     const series = seriesResult.data;
     const aniEps = normalizeAniEpisodes(series?.episodeList || []);
     const requested = ep || past[id]?.episode || 1;
@@ -273,17 +287,19 @@ async function openWatch(id, ep = 0) {
       <div class="deck"><button class="btn quiet" data-move="-1">Previous</button><button class="btn quiet" data-move="1">Next</button><button class="btn quiet" data-wide aria-pressed="false">Theater</button><button class="btn quiet" data-lights aria-pressed="false">Lights off</button>
         <select id="speed" aria-label="Playback speed">${[.5, .75, 1, 1.25, 1.5, 2].map(n => `<option value="${n}"${n === 1 ? ' selected' : ''}>${n}× speed</option>`).join('')}</select>
         <label class="check"><input type="checkbox" id="autonext" ${autoNext ? 'checked' : ''}> Autoplay next</label>
-        <select id="anipm-lang" aria-label="Audio and subtitle version"><option value="sub">Sub</option><option value="dub">Dub</option></select>
-        <button class="btn quiet" data-anipm-return hidden>Use AniPM player</button>
-        ${srcs.length ? `<button class="btn quiet" data-youtube-fallback>Official YouTube player</button>${srcs.length > 1 ? `<select id="source" aria-label="Official YouTube channel">${srcs.map(source => `<option value="${esc(source.key)}">${esc(source.name)}</option>`).join('')}</select>` : ''}<a class="btn quiet" id="on-yt" target="_blank" rel="noopener" hidden>Open on YouTube</a>` : ''}</div>
+        <select id="anipm-lang" aria-label="Audio and subtitle version"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
       <div class="player-note" id="player-note">Playback is provided by AniPM’s embedded player. Episode availability depends on AniPM’s catalogue and sources.</div>
       <div class="about"><img src="${safeUrl(m.coverImage.large)}" alt=""><div>
         <h2>${esc(nameOf(m))}</h2><p class="meta">${esc(metaLine(m))}</p>
         <p id="playing" class="playing" hidden></p>
         <div class="track" data-for="${m.id}">${trackControls(m.id)}</div>
-        ${also.length ? `<h3>Other streaming services</h3><div class="services">${also.map(l => `<a class="btn quiet" href="${safeUrl(https(l.url))}" target="_blank" rel="noopener">${esc([l.site, l.language].filter(Boolean).join(', '))}${l.notes ? ` <small>${esc(l.notes)}</small>` : ''}</a>`).join('')}</div>` : ''}
         <p class="desc">${esc(plainText(m.description))}</p><p class="more-info"><a href="#/anime/${m.id}">Cast, trailer and related anime</a></p></div></div>
-      ${eps.length ? `<section class="out"><h3>Official YouTube episodes</h3><p class="meta">These links are preserved from the existing website and open on YouTube.</p><div class="eps">${eps.map(e => `<a href="${safeUrl(https(e.url))}" target="_blank" rel="noopener"><span class="shot"><img src="${safeUrl(https(e.thumbnail))}" alt="" loading="lazy"></span>${esc(e.title)}</a>`).join('')}</div></section>` : ''}`;
+      ${(srcs.length || eps.length) ? `<section class="out youtube-only" aria-label="Official YouTube content"><h3>Watch for Free on YouTube</h3><p class="meta">Only official YouTube links are listed here. The main episode player above uses AniPM.</p>
+        ${srcs.length ? `<div class="services">${srcs.map(source => source.embedCapable
+          ? `<div class="youtube-source"><button class="btn quiet" data-source="${esc(source.key)}">Play ${esc(source.name)} here</button><a class="meta" href="${safeUrl(source.url)}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>`
+          : `<a class="btn quiet" href="${safeUrl(source.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(source.name)} on YouTube</a>`).join('')}</div>` : ''}
+        ${eps.length ? `<h4>Official YouTube episodes</h4><div class="eps">${eps.map(e => `<a href="${safeUrl(https(e.url))}" target="_blank" rel="noopener noreferrer"><span class="shot"><img src="${safeUrl(https(e.thumbnail))}" alt="" loading="lazy"></span>${esc(e.title)}</a>`).join('')}</div>` : ''}
+      </section>` : ''}`;
     const savedLang = past[id]?.lang;
     const firstEp = aniEps.find(e => e.number === requested) || aniEps.find(e => e.available.sub || e.available.dub);
     const lang = (savedLang === 'dub' && firstEp?.available.dub) || (!firstEp?.available.sub && firstEp?.available.dub) ? 'dub' : 'sub';
@@ -299,6 +315,10 @@ async function openWatch(id, ep = 0) {
 
 async function startPlayer(src, ep = 0) {
   if (!src) return toast('No official YouTube source is available for this anime.');
+  if (!src.embedCapable) {
+    window.open(src.url, '_blank', 'noopener,noreferrer');
+    return;
+  }
   remember();
   try { aniPlayer?.destroy(); } catch { /* already gone */ }
   aniPlayer = null;
@@ -310,11 +330,7 @@ async function startPlayer(src, ep = 0) {
   const mine = now;
   document.querySelectorAll('[data-youtube-fallback]').forEach(button => { button.hidden = true; });
   document.querySelectorAll('.deck [data-anipm-return]').forEach(button => { button.hidden = false; });
-  const ytLink = $('on-yt');
-  if (ytLink) ytLink.hidden = false;
-  if ($('source')) $('source').value = src.key;
   $('trouble')?.remove();
-  if ($('on-yt')) $('on-yt').href = src.url;
   $('watch').querySelector('.stage').classList.toggle('solo', !src.listId);
   $('playing').hidden = true;
   $('queue-count').textContent = '';
@@ -353,7 +369,7 @@ async function startPlayer(src, ep = 0) {
 
 function trouble(text) {
   $('trouble')?.remove();
-  const others = now.srcs.filter(s => s !== now.src);
+  const others = now.srcs.filter(s => s !== now.src && s.embedCapable);
   $('screen').insertAdjacentHTML('beforeend', `<div id="trouble" role="alert"><p>${esc(text)}</p><div class="d-links">
     ${others.map(s => `<button class="btn" data-source="${s.key}">Try ${esc(s.name)}</button>`).join('')}
     ${now.ids.length > now.index + 1 ? '<button class="btn quiet" data-move="1">Next episode</button>' : ''}

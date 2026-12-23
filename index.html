@@ -38,7 +38,7 @@
   <nav aria-label="Main">
     <a href="#/" data-nav="home">Home</a>
     <a href="#/browse" data-nav="browse">Browse</a>
-    <a href="#/browse?tab=free" data-nav="free">Watch free</a>
+    <a href="#/browse?tab=free" data-nav="free">Watch on YouTube</a>
     <a class="wide" href="#/browse?tab=popular" data-nav="popular">Popular</a>
     <a class="wide" href="#/latest" data-nav="latest">Latest</a>
     <a href="#/week" data-nav="week">Schedule</a>
@@ -74,7 +74,7 @@
         <select id="year" aria-label="Year"><option value="">Any year</option></select>
       </div>
     </div>
-    <p id="free-note" class="note" hidden>Full episodes on official YouTube channels, played right here. Channels decide which countries can watch, and some episodes need a channel membership.</p>
+    <p id="free-note" class="note" hidden>This section lists anime with official YouTube streaming links. YouTube controls availability by country and channel settings.</p>
     <h2 id="result-title" class="result-title" hidden></h2>
     <div class="grid" id="grid"></div>
     <div id="grid-msg" role="status"></div>
@@ -126,10 +126,35 @@
   </section>
 </main>
 
-<footer>
-  <nav class="foot" aria-label="More"><a href="#/genres">Genres</a><a href="#/history">Watch history</a><a href="#/browse?tab=season">This season</a><a href="#/browse?tab=popular">Popular</a><a href="#/latest">Latest episodes</a><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a></nav>
-  <p>Data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Episodes use AniPM’s embedded player where available, with existing official YouTube links retained as a fallback. Your list and watch history stay in this browser.</p>
-  <p class="keys"><kbd>/</kbd> search <kbd>S</kbd> surprise me <kbd>T</kbd> theme. While watching: <kbd>N</kbd> next <kbd>P</kbd> previous <kbd>L</kbd> lights</p>
+<footer class="site-footer">
+  <div class="footer-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="footer-wrap">
+    <div class="footer-topline">
+      <section class="footer-brand-block" aria-label="About Tsugi">
+        <a class="footer-logo" href="#/" aria-label="Tsugi home">TSUGI<span>次</span></a>
+        <p class="footer-tagline">Find your next story. Keep every episode in reach.</p>
+        <div class="footer-badges"><span><i></i> Anime discovery</span><span>Personal watchlist</span></div>
+      </section>
+      <nav class="footer-group" aria-label="Explore Tsugi">
+        <h2>Explore</h2>
+        <a href="#/browse">Browse anime</a><a href="#/genres">Genres</a><a href="#/browse?tab=season">This season</a><a href="#/browse?tab=popular">Popular titles</a><a href="#/latest">Latest episodes</a>
+      </nav>
+      <nav class="footer-group" aria-label="Your library">
+        <h2>Your library</h2>
+        <a href="#/list">My list</a><a href="#/history">Watch history</a><a href="#/week">Airing schedule</a><a href="#/browse?tab=free">Official free episodes</a>
+      </nav>
+      <nav class="footer-group" aria-label="Information">
+        <h2>Information</h2>
+        <a href="#/about">About Tsugi</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a><a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList data ↗</a>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 Tsugi. All rights reserved.</p>
+      <p>Catalogue data by AniList. Your list and history stay in this browser.</p>
+      <a class="footer-back" href="#/" aria-label="Back to top">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
+    <p class="keys"><kbd>/</kbd> Search <kbd>S</kbd> Surprise me <kbd>T</kbd> Theme <span>While watching: <kbd>N</kbd> Next <kbd>P</kbd> Previous <kbd>L</kbd> Lights</span></p>
+  </div>
 </footer>
 
 <dialog id="detail" aria-labelledby="d-title"></dialog>

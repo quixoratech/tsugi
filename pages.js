@@ -2,7 +2,7 @@
 /* ---------- Home rows ---------- */
 
 const ROWS = [
-  ['free', 'Full episodes, free', '#/browse?tab=free', 'licensedById_in:[13],sort:POPULARITY_DESC', 14],
+  ['free', 'Watch for Free on YouTube', '#/browse?tab=free', 'licensedById_in:[13],sort:POPULARITY_DESC', 14],
   ['trending', 'Trending now', '#/browse', 'sort:TRENDING_DESC'],
   ['popular', 'Most popular', '#/browse?tab=popular', 'sort:POPULARITY_DESC'],
   ['season', `New in ${TABS.season.label}`, '#/browse?tab=season', `season:${nowSeason.season},seasonYear:${nowSeason.year},sort:POPULARITY_DESC`],

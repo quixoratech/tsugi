@@ -10,13 +10,13 @@ Plain HTML, CSS and JavaScript. No build step, no API key, no server.
 | `#/` | Home: spotlight, continue watching, on air next, themed rows |
 | `#/browse` | Catalogue with `tab`, `q` (search), `genre`, `format` and `year` |
 | `#/anime/{AniList id}` | Details |
-| `#/watch/{AniList id}/{episode}` | AniPM embedded player, dynamic episode list, and official YouTube fallback |
+| `#/watch/{AniList id}/{episode}` | AniPM embedded player, dynamic episode list, and a separate official YouTube section |
 | `#/latest`, `#/week`, `#/genres`, `#/list`, `#/history` | Latest episodes, schedule, genres, your list, watch history |
 | `#/about`, `#/privacy`, `#/terms` | Information |
 
 ## Where the videos come from
 
-AniList supplies catalogue metadata and artwork. The watch page requests the selected title's episode list from AniPM (`https://ani.pm/api/partner/v1/series/{id}?adult=0`) and uses the official AniPM JavaScript SDK (`https://ani.pm/embed/sdk/v1.js`) to embed its player. The existing official YouTube links remain available as a fallback. Tsugi does not host, copy, download, proxy, or re-stream video.
+AniList supplies catalogue metadata and artwork. The watch page requests the selected title's episode list from AniPM (`https://ani.pm/api/partner/v1/series/{id}?adult=0`) and uses the official AniPM JavaScript SDK (`https://ani.pm/embed/sdk/v1.js`) to embed its player. Official YouTube links are kept separate from AniPM playback: direct video/playlist links can be opened in the YouTube player, while channel links open on YouTube. Tsugi does not host, copy, download, proxy, or re-stream video.
 
 AniPM episode availability depends on its catalogue and independent playback sources; not every anime or episode is guaranteed to be available. Adult titles are excluded (`adult=0` and `adult:false`). Review [AniPM's developer documentation](https://ani.nz/developers) and [terms](https://ani.pm/terms). Its service is for personal, non-commercial viewing; do not redistribute its streams or links.
 

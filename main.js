@@ -93,8 +93,10 @@ document.addEventListener('click', ev => {
   else if (d.share) share(+d.share);
   else if (d.ep !== undefined) playAt(+d.ep);
   else if (d.move) playAt((now?.index ?? 0) + +d.move);
-  else if (d.source) { $('source').value = d.source; startPlayer(now.srcs.find(s => s.key === d.source)); }
-  else if ('youtubeFallback' in d) { if (now?.srcs?.length) startPlayer(now.srcs[0], now.mode === 'anipm' ? (now.currentEpisode || 1) : (now.index + 1)); else toast('No official YouTube player is listed for this title.'); }
+  else if (d.source) {
+    const source = now?.srcs?.find(s => s.key === d.source);
+    if (source) startPlayer(source, now.mode === 'anipm' ? (now.currentEpisode || 1) : (now.index + 1));
+  }
   else if ('anipmReturn' in d) returnToAniPM();
   else if ('lights' in d) lights();
   else if ('wide' in d) wide();
