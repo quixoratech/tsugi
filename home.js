@@ -1,0 +1,151 @@
+'use strict';
+/* ---------- Spotlight ---------- */
+
+const HERO_MS = 8000;
+let heroItems = [], heroAt = 0, heroTimer = 0, heroPaused = calm.matches, heroHeld = false;
+
+const heroArt = m => innerWidth < 681 ? m.coverImage.extraLarge || m.coverImage.large : m.bannerImage;
+async function loadHero() {
+  const box = $('hero');
+  box.innerHTML = '<div class="hero-load"></div>';
+  try {
+    await instant(`query{Page(perPage:10){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
+      const items = Page.media.filter(m => safeUrl(m.bannerImage)).slice(0, 5);
+      if (!items.length || items.map(m => m.id).join() === heroItems.map(m => m.id).join()) return;
+      heroItems = items;
+      heroItems.forEach(m => known.set(m.id, m));
+      box.innerHTML = `<div class="hero-art">${heroItems.map(() => '<img alt="" decoding="async">').join('')}</div>
+      <div class="hero-text" id="hero-text"></div>
+      <div class="hero-pick">${heroItems.map((m, i) => `<button data-hero="${i}" aria-label="Show ${esc(nameOf(m))}"><img src="${safeUrl(m.coverImage.medium)}" alt="" decoding="async"><i></i></button>`).join('')}
+      <button class="hero-pause" data-hero-pause></button></div>`;
+      showHero(0);
+    });
+    if (!heroItems.length) throw 0;
+  } catch { if (!heroItems.length) { box.innerHTML = ''; box.classList.add('empty'); } } // the rest of the page still works without it
+}
+/* Only the picture on screen is fetched; the next one follows a few seconds later. */
+function heroImage(i) {
+  const n = i % heroItems.length, el = $('hero').querySelectorAll('.hero-art img')[n];
+  if (el && !el.getAttribute('src')) el.src = heroArt(heroItems[n]);
+}
+function showHero(i) {
+  heroAt = (i + heroItems.length) % heroItems.length;
+  const m = heroItems[heroAt], box = $('hero');
+  heroImage(heroAt);
+  clearTimeout(showHero.next);
+  showHero.next = setTimeout(() => { if (!heroPaused) heroImage(heroAt + 1); }, 4000);
+  box.querySelectorAll('.hero-art img').forEach((el, n) => el.classList.toggle('on', n === heroAt));
+  box.querySelectorAll('[data-hero]').forEach((el, n) => el.setAttribute('aria-pressed', n === heroAt));
+  $('hero-text').innerHTML = `<h2>${esc(nameOf(m))}</h2><p class="hero-meta">${esc(metaLine(m))}</p><p class="hero-desc">${esc(plainText(m.description))}</p>
+    <div class="d-links"><a class="btn go" href="#/watch/${m.id}">▶ ${sources(m).length ? 'Watch now' : 'Where to watch'}</a><a class="btn glass" href="#/anime/${m.id}">Details</a></div>`;
+  heroClock();
+}
+function heroClock() {
+  clearTimeout(heroTimer);
+  const stop = heroPaused || heroHeld;
+  $('hero').classList.toggle('still', stop);
+  const b = $('hero').querySelector('[data-hero-pause]');
+  if (b) { b.textContent = heroPaused ? '▶' : '❚❚'; b.setAttribute('aria-label', heroPaused ? 'Play slideshow' : 'Pause slideshow'); }
+  if (!stop && heroItems.length) heroTimer = setTimeout(() => {
+    if (document.hidden || view !== 'home' || detail.open) heroClock(); else showHero(heroAt + 1);
+  }, HERO_MS);
+}
+for (const [on, held] of [['mouseenter', true], ['mouseleave', false], ['focusin', true], ['focusout', false]]) {
+  $('hero').addEventListener(on, () => { if (heroHeld !== held) { heroHeld = held; heroClock(); } });
+}
+
+/* ---------- Airing ---------- */
+
+const AIR = `query($a:Int,$b:Int){Page(perPage:50){airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{${CARD} isAdult}}}}`;
+const clock = at => at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function wait(at) {
+  const s = Math.floor((at - Date.now()) / 1000);
+  if (s <= 0) return 'Aired';
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `in ${h} h ${m} min` : `in ${m} min ${s % 60} s`;
+}
+async function airing(from, to) {
+  const data = await gql(AIR, { a: from, b: to });
+  const items = data.Page.airingSchedules.filter(s => s.media && !s.media.isAdult);
+  items.forEach(s => known.set(s.media.id, s.media));
+  return items;
+}
+async function loadAiring() {
+  const box = $('air-list');
+  // Rounded so repeat visits within five minutes reuse the cached response.
+  const from = Math.floor(Date.now() / 300e3) * 300;
+  box.innerHTML = '<li class="air-msg">Loading the schedule…</li>';
+  try {
+    const items = (await airing(from, from + 86400)).filter(s => s.airingAt * 1000 > Date.now());
+    box.innerHTML = items.map((s, i) => {
+      const m = s.media, at = new Date(s.airingAt * 1000);
+      return `<li style="--i:${Math.min(i, 8)}"><time datetime="${at.toISOString()}">${clock(at)}</time><span class="in" data-at="${+at}">${wait(at)}</span>
+        <a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"><span><b>${esc(nameOf(m))}</b><small>Episode ${s.episode}</small></span></a></li>`;
+    }).join('') || '<li class="air-msg">Nothing is scheduled in the next 24 hours.</li>';
+  } catch (err) {
+    box.innerHTML = `<li class="air-msg"><p>${esc(err.message)}</p><button class="btn" data-retry="air">Try again</button></li>`;
+  }
+}
+setInterval(() => {
+  if (!document.hidden) document.querySelectorAll('[data-at]').forEach(el => {
+    const t = wait(+el.dataset.at);
+    if (el.textContent !== t) el.textContent = t;
+  });
+}, 1000);
+
+/* ---------- Weekly schedule ---------- */
+
+let day = 0, dayRun = 0;
+async function renderWeek() {
+  const run = ++dayRun, box = $('day-list');
+  const start = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  keepFocus($('days'), () => {
+    $('days').innerHTML = Array.from({ length: 7 }, (_, n) => `<button data-day="${n}" aria-pressed="${n === day}">${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : start(n).toLocaleDateString([], { weekday: 'long' })}</button>`).join('');
+  });
+  pill($('days'));
+  box.innerHTML = '<div class="msg"><p>Loading the schedule…</p></div>';
+  try {
+    const items = await airing(start(day) / 1000 - 1, start(day + 1) / 1000);
+    if (run !== dayRun) return;
+    box.innerHTML = items.map(s => {
+      const m = s.media, at = new Date(s.airingAt * 1000);
+      return `<article class="slot"><time datetime="${at.toISOString()}">${clock(at)}</time><a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"></a>
+        <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${m.episodes ? ` of ${m.episodes}` : ''}, <span data-at="${+at}">${wait(at)}</span></p></div>
+        <button class="add" data-add="${m.id}"></button></article>`;
+    }).join('') || '<div class="msg"><p>No episodes are scheduled for this day yet.</p></div>';
+    reveal(box);
+    refreshMarks();
+  } catch (err) {
+    if (run === dayRun) box.innerHTML = `<div class="msg"><p>${esc(err.message)}</p><button class="btn" data-retry="week">Try again</button></div>`;
+  }
+}
+
+/* ---------- Surprise, share, theme ---------- */
+
+async function surprise() {
+  const b = $('surprise');
+  b.disabled = true;
+  try {
+    const { Page } = await gql(`query($p:Int){Page(page:$p,perPage:1){media(type:ANIME,isAdult:false,sort:POPULARITY_DESC,averageScore_greater:72){${CARD}}}}`, { p: 1 + Math.floor(Math.random() * 600) });
+    const m = Page.media[0];
+    if (!m) throw new Error('Nothing came up. Try again.');
+    known.set(m.id, m);
+    location.hash = `#/anime/${m.id}`;
+  } catch (err) { toast(err.message); }
+  b.disabled = false;
+}
+async function share(id) {
+  const url = `${location.href.split('#')[0]}#/anime/${id}`, title = nameOf(known.get(id));
+  try {
+    if (navigator.share) await navigator.share({ title, url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  } catch (err) { if (err.name !== 'AbortError') toast('This browser blocked sharing. Copy the address from the address bar.'); }
+}
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#07091a' : '#ffffff';
+  $('theme').textContent = t === 'dark' ? 'Light' : 'Dark';
+  $('theme').setAttribute('aria-label', `Switch to ${t === 'dark' ? 'light' : 'dark'} theme`);
+  try { localStorage.setItem('tsugi-theme', t); } catch { /* theme just resets on reload */ }
+}
+const flipTheme = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');

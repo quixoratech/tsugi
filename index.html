@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://graphql.anilist.co https://www.youtube.com https://ani.pm; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#07091a">
+<title>Tsugi · Watch and track anime</title>
+<meta name="description" content="Watch anime from official channels, see what airs next in your timezone, and keep track of every episode.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="theme.js?v=622f71e8dc"></script>
+<link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
+<link rel="preconnect" href="https://s4.anilist.co">
+<link rel="preconnect" href="https://ani.pm" crossorigin>
+<link rel="preload" href="fonts/dela-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zen-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=c5089ab5c7">
+<script defer src="app.js?v=cfd0d02608"></script>
+<script defer src="fx.js?v=1ecaf0842a"></script>
+<script defer src="home.js?v=ed4d363884"></script>
+<script defer src="watch.js?v=b1962eab5d"></script>
+<script defer src="search.js?v=aa61306010"></script>
+<script defer src="pages.js?v=bbb64d952c"></script>
+<script defer src="main.js?v=cadca421a8"></script>
+</head>
+<body>
+<div id="boot" style="font:18px/1.5 system-ui,sans-serif;padding:24px;max-width:36em">
+  <p><b>Tsugi could not load its files.</b></p>
+  <p>If you opened index.html on its own, open the live preview or the published website instead: the page needs the files next to it and an internet connection. Otherwise, reload the page.</p>
+</div>
+<header class="top">
+  <a class="brand" href="#/" aria-label="Tsugi home">Tsugi<span lang="ja" aria-hidden="true">次</span></a>
+  <form class="search" id="search" role="search">
+    <input id="q" type="search" placeholder="Search anime" aria-label="Search anime" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hints" aria-autocomplete="list">
+    <div id="hints" role="listbox" aria-label="Suggestions" hidden></div>
+  </form>
+  <nav aria-label="Main">
+    <a href="#/" data-nav="home">Home</a>
+    <a href="#/browse" data-nav="browse">Browse</a>
+    <a href="#/browse?tab=free" data-nav="free">Watch free</a>
+    <a class="wide" href="#/browse?tab=popular" data-nav="popular">Popular</a>
+    <a class="wide" href="#/latest" data-nav="latest">Latest</a>
+    <a href="#/week" data-nav="week">Schedule</a>
+    <a href="#/list" data-nav="list">My list <span id="list-count"></span></a>
+  </nav>
+  <div class="tools">
+    <button class="tool" id="surprise">Surprise me</button>
+    <button class="tool" id="theme"></button>
+  </div>
+</header>
+
+<main>
+  <h1 class="sr">Tsugi: watch and track anime</h1>
+  <section id="home">
+    <section class="hero" id="hero" aria-label="Trending now"></section>
+    <section class="cont" id="cont" aria-labelledby="cont-title" hidden>
+      <div class="rail-head"><h2 id="cont-title">Continue watching</h2><a href="#/history">Watch history</a></div>
+      <div class="cont-row" id="cont-row"></div>
+    </section>
+    <section class="air" id="air" aria-labelledby="air-title">
+      <div class="air-head"><h2 id="air-title">On air next</h2><p>Next 24 hours, in your local time</p></div>
+      <ol id="air-list" tabindex="0" aria-label="Episodes airing in the next 24 hours"></ol>
+    </section>
+    <div id="rows-home"></div>
+  </section>
+
+  <section id="browse" hidden>
+    <div class="filters">
+      <div class="tabs" id="tabs" role="group" aria-label="Choose a list"></div>
+      <div class="selects">
+        <select id="genre" aria-label="Genre"><option value="">All genres</option></select>
+        <select id="format" aria-label="Format"><option value="">All formats</option></select>
+        <select id="year" aria-label="Year"><option value="">Any year</option></select>
+      </div>
+    </div>
+    <p id="free-note" class="note" hidden>Full episodes on official YouTube channels, played right here. Channels decide which countries can watch, and some episodes need a channel membership.</p>
+    <h2 id="result-title" class="result-title" hidden></h2>
+    <div class="grid" id="grid"></div>
+    <div id="grid-msg" role="status"></div>
+    <button class="btn more" id="more" hidden>Load more</button>
+  </section>
+
+  <section id="week" class="page" hidden>
+    <h2>Schedule</h2>
+    <div class="tabs" id="days" role="group" aria-label="Choose a day"></div>
+    <div id="day-list"></div>
+  </section>
+
+  <section id="latest" class="page" hidden>
+    <h2>Latest episodes</h2>
+    <p class="lede">Just broadcast, newest first. Streaming services may add an episode later than its broadcast.</p>
+    <div id="latest-list"></div>
+    <div id="latest-msg" role="status"></div>
+    <button class="btn more" id="latest-more" hidden>Load more</button>
+  </section>
+
+  <section id="history" class="page" hidden>
+    <div class="list-head"><h2>Watch history</h2><div><button class="btn quiet" id="clear-history">Clear history</button></div></div>
+    <p class="lede">Saved in this browser only.</p>
+    <div id="history-list"></div>
+  </section>
+
+  <section id="genres" class="page" hidden>
+    <h2>Genres</h2>
+    <div id="genre-list"></div>
+  </section>
+
+  <section id="text" class="page prose" hidden></section>
+
+  <section id="watch" hidden></section>
+
+  <section id="mylist" class="page" hidden>
+    <div class="list-head">
+      <h2>My list</h2>
+      <div>
+        <button class="btn quiet" id="pick">Pick for me</button>
+        <button class="btn quiet" id="export">Export</button>
+        <button class="btn quiet" id="import">Import</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div id="stats"></div>
+    <div class="tabs" id="list-tabs" role="group" aria-label="Filter my list"></div>
+    <div id="rows"></div>
+  </section>
+</main>
+
+<footer>
+  <nav class="foot" aria-label="More"><a href="#/genres">Genres</a><a href="#/history">Watch history</a><a href="#/browse?tab=season">This season</a><a href="#/browse?tab=popular">Popular</a><a href="#/latest">Latest episodes</a><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a></nav>
+  <p>Data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Episodes use AniPM’s embedded player where available, with existing official YouTube links retained as a fallback. Your list and watch history stay in this browser.</p>
+  <p class="keys"><kbd>/</kbd> search <kbd>S</kbd> surprise me <kbd>T</kbd> theme. While watching: <kbd>N</kbd> next <kbd>P</kbd> previous <kbd>L</kbd> lights</p>
+</footer>
+
+<dialog id="detail" aria-labelledby="d-title"></dialog>
+<div id="toast" role="status"></div>
+<noscript>This site needs JavaScript to load anime.</noscript>
+</body>
+</html>
