@@ -43,6 +43,19 @@ AniPM episode availability depends on its catalogue and independent playback sou
 
 The Content Security Policy in `index.html` allows the AniList API, AniPM SDK/API/player frame, and the existing YouTube integrations. Keep it updated if you add another outside service.
 
+
+## Performance and accessibility
+
+- Identical AniList requests share one in-flight request; slow catalogue calls time out with a retryable message.
+- Home rails load in stages, poster artwork is lazy-loaded, and the active spotlight image is prioritized.
+- AniPM series requests are cached and de-duplicated while they are in flight.
+- Schedule countdowns pause outside relevant views and refresh less frequently to reduce idle work.
+- Older WebViews without `IntersectionObserver` still load all rails and episode lists; they simply skip scroll-triggered effects.
+- Low-memory/data-saver devices keep subtle transitions and disable decorative high-cost motion. The site respects `prefers-reduced-motion`.
+- The footer, page headers, catalogue cards, schedule rows, saved-list rows, genres, details and watch controls use the same lightweight motion language.
+
+The site is still dependent on AniList, AniPM and YouTube network availability. A third-party player or episode can be unavailable independently of the website itself.
+
 ## Run locally
 
     python3 -m http.server 8000

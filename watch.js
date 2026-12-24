@@ -51,20 +51,46 @@ function renderContinue() {
 /* YouTube's player script is only loaded if the AniPM player is unavailable and an official YouTube source exists. */
 let ytReady;
 function loadYT() {
-  return ytReady ??= new Promise((ok, fail) => {
-    if (window.YT?.Player) return ok();
-    window.onYouTubeIframeAPIReady = ok;
-    const s = document.createElement('script');
-    s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => fail();
-    document.head.append(s);
-    setTimeout(fail, 15000);
-  }).catch(() => { ytReady = null; throw new Error('The YouTube player did not load. An ad blocker or your network may be blocking it.'); });
+  if (window.YT?.Player) return Promise.resolve();
+  if (ytReady) return ytReady;
+  ytReady = new Promise((resolve, reject) => {
+    let settled = false;
+    const previousReady = window.onYouTubeIframeAPIReady;
+    const timer = setTimeout(() => finish(new Error('timeout')), 15000);
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error || !window.YT?.Player) reject(error || new Error('player-api-missing'));
+      else resolve();
+    };
+    window.onYouTubeIframeAPIReady = () => {
+      try { previousReady?.(); } catch { /* do not let another callback block this player */ }
+      finish();
+    };
+    let script = document.querySelector('script[data-tsugi-youtube-api]');
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      script.dataset.tsugiYoutubeApi = '1';
+      script.addEventListener('error', () => finish(new Error('load-failed')), { once: true });
+      document.head.append(script);
+    } else {
+      script.addEventListener('error', () => finish(new Error('load-failed')), { once: true });
+    }
+    if (window.YT?.Player) finish();
+  }).catch(() => {
+    ytReady = null;
+    throw new Error('The YouTube player did not load. Your browser, network or content blocker may be blocking it.');
+  });
+  return ytReady;
 }
 
 const ANIPM_API = 'https://ani.pm/api/partner/v1';
 const ANIPM_SDK = 'https://ani.pm/embed/sdk/v1.js';
 const aniSeriesCache = new Map();
+const aniSeriesInflight = new Map();
 let aniSDKReady;
 
 function loadAniPM() {
@@ -90,29 +116,40 @@ function loadAniPM() {
 async function fetchAniPMSeries(id) {
   const cached = aniSeriesCache.get(id);
   if (cached && Date.now() - cached.at < 5 * 60e3) return cached.data;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  let response;
-  try {
-    response = await fetch(`${ANIPM_API}/series/${encodeURIComponent(id)}?adult=0`, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal
+  if (aniSeriesInflight.has(id)) return aniSeriesInflight.get(id);
+  const pending = (async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timeoutId;
+    const timeout = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        controller?.abort();
+        reject(new Error('AniPM request timeout'));
+      }, 12000);
     });
-  } catch (error) {
-    throw new Error(error.name === 'AbortError' ? 'AniPM episode catalogue timed out. Please retry.' : 'Could not reach the AniPM episode catalogue. Check your connection.');
-  } finally { clearTimeout(timeout); }
-  const json = await response.json().catch(() => null);
-  if (!response.ok || !json || json.error) {
-    const message = json?.error?.message || (response.status === 404 ? 'AniPM does not have this series in its catalogue.' : `AniPM catalogue request failed (${response.status}).`);
-    throw new Error(message);
-  }
-  const data = json.data || json;
-  if (data.adult === true) throw new Error('This title is excluded by the site’s age settings.');
-  const episodes = Array.isArray(data.episodeList) ? data.episodeList : [];
-  const result = { ...data, episodeList: episodes };
-  aniSeriesCache.set(id, { at: Date.now(), data: result });
-  if (aniSeriesCache.size > 30) aniSeriesCache.delete(aniSeriesCache.keys().next().value);
-  return result;
+    let response;
+    try {
+      response = await Promise.race([fetch(`${ANIPM_API}/series/${encodeURIComponent(id)}?adult=0`, {
+        headers: { Accept: 'application/json' },
+        ...(controller ? { signal: controller.signal } : {})
+      }), timeout]);
+    } catch (error) {
+      throw new Error(error.name === 'AbortError' || error.message === 'AniPM request timeout' ? 'AniPM episode catalogue timed out. Please retry.' : 'Could not reach the AniPM episode catalogue. Check your connection.');
+    } finally { clearTimeout(timeoutId); }
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json || json.error) {
+      const message = json?.error?.message || (response.status === 404 ? 'AniPM does not have this series in its catalogue.' : `AniPM catalogue request failed (${response.status}).`);
+      throw new Error(message);
+    }
+    const data = json.data || json;
+    if (data.adult === true) throw new Error('This title is excluded by the site’s age settings.');
+    const episodes = Array.isArray(data.episodeList) ? data.episodeList : [];
+    const result = { ...data, episodeList: episodes };
+    aniSeriesCache.set(id, { at: Date.now(), data: result });
+    if (aniSeriesCache.size > 30) aniSeriesCache.delete(aniSeriesCache.keys().next().value);
+    return result;
+  })().finally(() => aniSeriesInflight.delete(id));
+  aniSeriesInflight.set(id, pending);
+  return pending;
 }
 
 function normalizeAniEpisodes(items) {
@@ -378,15 +415,21 @@ function trouble(text) {
 }
 
 const names = new Map(); // video id -> title
-const titlesFor = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach(async ({ target }) => {
-  titlesFor.unobserve(target);
+const loadVideoTitle = async target => {
   const id = target.dataset.vid;
   try {
     if (!names.has(id)) names.set(id, (await (await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`)).json()).title);
-    target.querySelector('b').textContent = names.get(id);
+    const label = target.querySelector('b');
+    if (label) label.textContent = names.get(id);
     findEpisode();
   } catch { /* keeps its number */ }
-}));
+};
+const titlesFor = 'IntersectionObserver' in window
+  ? new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach(({ target }) => {
+      titlesFor.unobserve(target);
+      loadVideoTitle(target);
+    }))
+  : { observe() {}, unobserve() {} };
 
 function readQueue() {
   if (now?.mode !== 'youtube') return;

@@ -19,12 +19,17 @@ function loadRows() {
   fillRows(ROWS.slice(0, 2));
   // The other rows wait until someone scrolls toward them.
   rowsLeft?.disconnect();
-  rowsLeft = new IntersectionObserver(e => {
-    if (!e.some(x => x.isIntersecting)) return;
-    rowsLeft.disconnect();
+  if ('IntersectionObserver' in window) {
+    rowsLeft = new IntersectionObserver(e => {
+      if (!e.some(x => x.isIntersecting)) return;
+      rowsLeft.disconnect();
+      fillRows(ROWS.slice(2));
+    }, { rootMargin: '500px' });
+    rowsLeft.observe(box.children[2]);
+  } else {
+    // Without the observer API, load the remaining rails rather than leaving permanent skeletons.
     fillRows(ROWS.slice(2));
-  }, { rootMargin: '500px' });
-  rowsLeft.observe(box.children[2]);
+  }
 }
 async function fillRows(rows) {
   const box = $('rows-home'), at = r => box.querySelector(`[data-row="${r[0]}"]`);
@@ -86,6 +91,7 @@ async function loadGenres() {
   const box = $('genre-list');
   const tile = (g, m) => `<a class="genre" href="#/browse?genre=${encodeURIComponent(g)}">${m && safeUrl(m.bannerImage) ? `<img src="${safeUrl(m.bannerImage)}" alt="" loading="lazy">` : ''}<b>${g}</b></a>`;
   box.innerHTML = GENRES.map(g => tile(g)).join('');
+  reveal(box);
   try {
     const data = await gql(`query{${GENRES.map((g, i) => `g${i}:Page(perPage:6){media(type:ANIME,isAdult:false,genre:"${g}",sort:POPULARITY_DESC){id bannerImage}}`).join(' ')}}`, {});
     const used = new Set();
@@ -94,6 +100,7 @@ async function loadGenres() {
       if (m) used.add(m.id);
       return tile(g, m);
     }).join('');
+    reveal(box);
   } catch { /* the links work without artwork */ }
 }
 

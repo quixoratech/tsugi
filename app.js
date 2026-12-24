@@ -22,6 +22,7 @@ const CARD = 'id title{romaji english native} coverImage{medium large extraLarge
    15 minutes here, including after a reload. Older ones show while newer ones load, or when AniList cannot answer. */
 const FRESH = 15 * 60e3;
 const cache = new Map();
+const inflight = new Map(); // share identical requests instead of hitting AniList twice
 try { for (const [k, v] of JSON.parse(localStorage.getItem('tsugi-cache') || '[]')) cache.set(k, v); } catch { /* start empty */ }
 function keep(key, data) {
   cache.delete(key);
@@ -46,21 +47,33 @@ async function instant(query, variables, show) {
 async function gql(query, variables) {
   const key = query + JSON.stringify(variables), hit = cache.get(key);
   if (hit && Date.now() - hit.at < FRESH) return hit.data;
-  try { return await request(query, variables, key); }
+  // Several sections can ask for the same data at once; let them share one network request.
+  if (inflight.has(key)) {
+    try { return await inflight.get(key); }
+    catch (err) { if (hit) return hit.data; throw err; }
+  }
+  const pending = request(query, variables, key).finally(() => inflight.delete(key));
+  inflight.set(key, pending);
+  try { return await pending; }
   catch (err) { if (hit) return hit.data; throw err; }
 }
 async function request(query, variables, key) {
   let res;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = setTimeout(() => controller?.abort(), 14000);
   try {
     res = await fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables }),
+      ...(controller ? { signal: controller.signal } : {}),
     });
-  } catch {
-    // A 429 sometimes arrives without CORS headers and looks like a network error too.
-    throw new Error('Could not reach AniList. Check your connection, or wait a minute and try again.');
-  }
+  } catch (error) {
+    // A 429 can sometimes arrive without CORS headers and look like a network error too.
+    throw new Error(error?.name === 'AbortError'
+      ? 'AniList took too long to respond. Check your connection and try again.'
+      : 'Could not reach AniList. Check your connection, or wait a minute and try again.');
+  } finally { clearTimeout(timeout); }
   if (res.status === 429) throw new Error('AniList allows a limited number of requests per minute. Wait a minute, then try again.');
   if (res.status === 404) throw new Error('AniList has no anime with this ID.');
   const json = await res.json().catch(() => null);

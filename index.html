@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://graphql.anilist.co https://www.youtube.com https://ani.pm; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#07091a">
+<meta name="color-scheme" content="dark light">
 <title>Tsugi · Watch and track anime</title>
 <meta name="description" content="Watch anime from official channels, see what airs next in your timezone, and keep track of every episode.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -15,16 +16,18 @@
 <link rel="preconnect" href="https://ani.pm" crossorigin>
 <link rel="preload" href="fonts/dela-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=c5089ab5c7">
-<script defer src="app.js?v=cfd0d02608"></script>
-<script defer src="fx.js?v=1ecaf0842a"></script>
-<script defer src="home.js?v=ed4d363884"></script>
-<script defer src="watch.js?v=b1962eab5d"></script>
-<script defer src="search.js?v=aa61306010"></script>
-<script defer src="pages.js?v=bbb64d952c"></script>
-<script defer src="main.js?v=cadca421a8"></script>
+<link rel="stylesheet" href="style.css?v=20261224b">
+<link rel="stylesheet" href="polish.css?v=20261224b">
+<script defer src="app.js?v=20261224b"></script>
+<script defer src="fx.js?v=20261224b"></script>
+<script defer src="home.js?v=20261224b"></script>
+<script defer src="watch.js?v=20261224b"></script>
+<script defer src="search.js?v=20261224b"></script>
+<script defer src="pages.js?v=20261224b"></script>
+<script defer src="main.js?v=20261224b"></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <div id="boot" style="font:18px/1.5 system-ui,sans-serif;padding:24px;max-width:36em">
   <p><b>Tsugi could not load its files.</b></p>
   <p>If you opened index.html on its own, open the live preview or the published website instead: the page needs the files next to it and an internet connection. Otherwise, reload the page.</p>
@@ -50,7 +53,7 @@
   </div>
 </header>
 
-<main>
+<main id="main-content" tabindex="-1">
   <h1 class="sr">Tsugi: watch and track anime</h1>
   <section id="home">
     <section class="hero" id="hero" aria-label="Trending now"></section>
@@ -66,6 +69,7 @@
   </section>
 
   <section id="browse" hidden>
+    <header class="page-intro"><p class="eyebrow">DISCOVER</p><h2>Find your next anime</h2><p>Search by title or narrow the catalogue with genre, format and year filters.</p></header>
     <div class="filters">
       <div class="tabs" id="tabs" role="group" aria-label="Choose a list"></div>
       <div class="selects">
@@ -82,27 +86,26 @@
   </section>
 
   <section id="week" class="page" hidden>
-    <h2>Schedule</h2>
+    <header class="page-intro"><p class="eyebrow">RELEASE CALENDAR</p><h2>Anime schedule</h2><p>See upcoming episodes in your device’s local time zone. Choose a day to explore.</p></header>
     <div class="tabs" id="days" role="group" aria-label="Choose a day"></div>
     <div id="day-list"></div>
   </section>
 
   <section id="latest" class="page" hidden>
-    <h2>Latest episodes</h2>
-    <p class="lede">Just broadcast, newest first. Streaming services may add an episode later than its broadcast.</p>
+    <header class="page-intro"><p class="eyebrow">JUST AIRED</p><h2>Latest episodes</h2><p>Recently broadcast episodes, newest first. Streaming services may list an episode later than its broadcast.</p></header>
     <div id="latest-list"></div>
     <div id="latest-msg" role="status"></div>
     <button class="btn more" id="latest-more" hidden>Load more</button>
   </section>
 
   <section id="history" class="page" hidden>
-    <div class="list-head"><h2>Watch history</h2><div><button class="btn quiet" id="clear-history">Clear history</button></div></div>
-    <p class="lede">Saved in this browser only.</p>
+    <header class="page-intro"><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Watch history</h2><p>Your recent playback is saved on this device. Select an entry to continue.</p></header>
+    <div class="list-head"><span></span><div><button class="btn quiet" id="clear-history">Clear history</button></div></div>
     <div id="history-list"></div>
   </section>
 
   <section id="genres" class="page" hidden>
-    <h2>Genres</h2>
+    <header class="page-intro"><p class="eyebrow">BROWSE BY MOOD</p><h2>Explore genres</h2><p>Choose a category to find stories that match your interests.</p></header>
     <div id="genre-list"></div>
   </section>
 
@@ -111,8 +114,9 @@
   <section id="watch" hidden></section>
 
   <section id="mylist" class="page" hidden>
+    <header class="page-intro"><p class="eyebrow">YOUR PERSONAL LIBRARY</p><h2>My anime list</h2><p>Save titles, update your status and track your episode progress. Your list stays in this browser.</p></header>
     <div class="list-head">
-      <h2>My list</h2>
+      <span></span>
       <div>
         <button class="btn quiet" id="pick">Pick for me</button>
         <button class="btn quiet" id="export">Export</button>

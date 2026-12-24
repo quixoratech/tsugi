@@ -37,7 +37,9 @@ function showHero(i) {
   const m = heroItems[heroAt], box = $('hero');
   heroImage(heroAt);
   clearTimeout(showHero.next);
-  showHero.next = setTimeout(() => { if (!heroPaused) heroImage(heroAt + 1); }, 4000);
+  showHero.next = setTimeout(() => {
+    if (!heroPaused && !document.hidden && view === 'home') heroImage(heroAt + 1);
+  }, 4000);
   box.querySelectorAll('.hero-art img').forEach((el, n) => el.classList.toggle('on', n === heroAt));
   box.querySelectorAll('[data-hero]').forEach((el, n) => el.setAttribute('aria-pressed', n === heroAt));
   $('hero-text').innerHTML = `<h2>${esc(nameOf(m))}</h2><p class="hero-meta">${esc(metaLine(m))}</p><p class="hero-desc">${esc(plainText(m.description))}</p>
@@ -50,10 +52,11 @@ function heroClock() {
   $('hero').classList.toggle('still', stop);
   const b = $('hero').querySelector('[data-hero-pause]');
   if (b) { b.textContent = heroPaused ? '▶' : '❚❚'; b.setAttribute('aria-label', heroPaused ? 'Play slideshow' : 'Pause slideshow'); }
-  if (!stop && heroItems.length) heroTimer = setTimeout(() => {
-    if (document.hidden || view !== 'home' || detail.open) heroClock(); else showHero(heroAt + 1);
-  }, HERO_MS);
+  if (!stop && !document.hidden && view === 'home' && !detail.open && heroItems.length) {
+    heroTimer = setTimeout(() => showHero(heroAt + 1), HERO_MS);
+  }
 }
+document.addEventListener('visibilitychange', heroClock);
 for (const [on, held] of [['mouseenter', true], ['mouseleave', false], ['focusin', true], ['focusout', false]]) {
   $('hero').addEventListener(on, () => { if (heroHeld !== held) { heroHeld = held; heroClock(); } });
 }
@@ -90,12 +93,14 @@ async function loadAiring() {
     box.innerHTML = `<li class="air-msg"><p>${esc(err.message)}</p><button class="btn" data-retry="air">Try again</button></li>`;
   }
 }
+// The countdown does not need a one-second repaint. Update only while schedule views are visible.
 setInterval(() => {
-  if (!document.hidden) document.querySelectorAll('[data-at]').forEach(el => {
+  if (document.hidden || !['home', 'week', 'latest'].includes(view)) return;
+  document.querySelectorAll('[data-at]').forEach(el => {
     const t = wait(+el.dataset.at);
     if (el.textContent !== t) el.textContent = t;
   });
-}, 1000);
+}, 15000);
 
 /* ---------- Weekly schedule ---------- */
 

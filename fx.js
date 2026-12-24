@@ -1,9 +1,20 @@
 'use strict';
 /* ---------- Motion. Everything here is skipped when the device asks for reduced motion. ---------- */
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-const seenBy = new IntersectionObserver(entries => {
+// Low-memory and data-saver devices keep the visual polish but skip expensive decorative effects.
+const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+if (connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) {
+  document.documentElement.classList.add('lite');
+}
+
+// Older Android WebViews may not implement IntersectionObserver. Fall back to immediate visibility.
+const makeObserver = (callback, options) => 'IntersectionObserver' in window
+  ? new IntersectionObserver(callback, options)
+  : { observe(target) { callback([{ target, isIntersecting: true }]); }, unobserve() {}, disconnect() {} };
+
+const seenBy = makeObserver(entries => {
   entries.filter(e => e.isIntersecting).forEach((e, i) => {
     e.target.style.transitionDelay = `${Math.min(i, 12) * 45}ms`;
     e.target.classList.remove('pre');
@@ -11,9 +22,11 @@ const seenBy = new IntersectionObserver(entries => {
     setTimeout(() => { e.target.style.transitionDelay = ''; }, 1200);
   });
 }, { rootMargin: '0px 0px -40px' });
+const REVEAL_ITEMS = '.card:not([data-seen]):not(.skel), .slot:not([data-seen]), .row:not([data-seen]), .past:not([data-seen]), .resume:not([data-seen]), .genre:not([data-seen]), .rail-head:not([data-seen]), .about:not([data-seen]), .out:not([data-seen])';
 function reveal(root) {
-  if (calm.matches) return;
-  root.querySelectorAll('.card:not([data-seen]):not(.skel), .slot:not([data-seen]), .row:not([data-seen])').forEach(el => {
+  if (calm.matches || !root?.querySelectorAll) return;
+  const items = [...(root.matches?.(REVEAL_ITEMS) ? [root] : []), ...root.querySelectorAll(REVEAL_ITEMS)];
+  items.forEach(el => {
     el.dataset.seen = '';
     el.classList.add('pre');
     seenBy.observe(el);
@@ -21,19 +34,22 @@ function reveal(root) {
 }
 
 /* Rows deal their posters out once, when they first scroll into view. */
-const rowsBy = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach(({ target }) => {
+const rowsBy = makeObserver(entries => entries.filter(e => e.isIntersecting).forEach(({ target }) => {
   rowsBy.unobserve(target);
   target.classList.add('enter');
   [...target.querySelectorAll('.card:not(.skel)')].slice(0, 8).forEach((c, i) => { c.style.setProperty('--i', i); c.classList.add('deal'); });
 }), { rootMargin: '0px 0px -60px' });
-const dealRows = root => { if (!calm.matches) root.querySelectorAll('section').forEach(s => rowsBy.observe(s)); };
+const dealRows = root => { if (!calm.matches && !document.documentElement.classList.contains('lite')) root.querySelectorAll('section').forEach(s => rowsBy.observe(s)); };
 
 /* Posters that were not ready yet fade in when they arrive. */
 document.addEventListener('load', ev => ev.target.classList?.remove('wait'), true);
 document.addEventListener('error', ev => ev.target.classList?.remove('wait'), true);
-new MutationObserver(list => {
+if ('MutationObserver' in window) new MutationObserver(list => {
   if (calm.matches) return;
-  for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) n.querySelectorAll('.card .cover img').forEach(i => { if (!i.complete) i.classList.add('wait'); });
+  for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) {
+    n.querySelectorAll?.('.card .cover img').forEach(i => { if (!i.complete) i.classList.add('wait'); });
+    reveal(n);
+  }
 }).observe(document.querySelector('main'), { childList: true, subtree: true });
 
 /* A ripple spreads from where a button is pressed. */
@@ -94,7 +110,7 @@ function countUp(el, from, to) {
 }
 
 /* Posters lean toward the pointer. */
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches && !document.documentElement.classList.contains('lite')) {
   document.addEventListener('pointermove', ev => {
     const c = !calm.matches && ev.target.closest?.('.card .cover');
     if (!c) return;
