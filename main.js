@@ -5,6 +5,7 @@
    $ esc safeUrl color nameOf plainText sources services metaLine card trackControls
    toast reportError list past known preview store api gql instant
    openDetail closeDetail openWatch leaveWatch pauseForDetail resumeAfterDetail
+   renderRecent resetPrefs noteViewed emptyState
    renderContinue renderWeek renderHistory renderList renderBrowse renderStats
    loadGrid loadHero loadAiring loadRows loadLatest loadGenres showText
    surprise share setTheme flipTheme lights wide setAutoNext setRate playAt
@@ -47,6 +48,7 @@ function showView(hash) {
   if (watching) return void openWatch(+watching[1], +watching[2] || 0);
   if (view === 'home') {
     renderContinue();
+    renderRecent();
     if (!homeLoaded) { homeLoaded = true; loadHero(); loadAiring(); loadRows(); }
     return;
   }
@@ -168,6 +170,8 @@ document.addEventListener('click', ev => {
     preview.clear();
     refreshMarks();
     renderContinue();
+    renderRecent();
+    resetPrefs();
     if (view === 'history') renderHistory();
     toast('Everything saved here was erased');
   }

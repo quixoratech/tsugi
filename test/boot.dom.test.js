@@ -82,7 +82,9 @@ test('the app boots and its main flows work without a browser engine', { skip: !
   const target = {
     addEventListener(type, fn) { winListeners.push({ type, fn }); },
     removeEventListener() {},
+    dispatch(type) { winListeners.filter(l => l.type === type).forEach(l => l.fn({ type })); },
   };
+  const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
   const location = {
     href: 'http://localhost:8000/', hash: '', search: '',
     assign(v) { this.setHash(v); },
@@ -178,7 +180,7 @@ test('the app boots and its main flows work without a browser engine', { skip: !
   const ctx = vm.createContext(sandbox);
   await t.test('every script parses and boots in load order', () => {
     // theme.js is inline in <head> and runs before the deferred bundle, exactly as on the page.
-    for (const file of ['theme.js', 'core.js', 'app.js', 'fx.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js']) {
+    for (const file of ['theme.js', 'core.js', 'app.js', 'fx.js', 'ui.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js']) {
       assert.doesNotThrow(() => vm.runInContext(read(file), ctx, { filename: file }), `${file} threw on boot`);
     }
     assert.equal(typeof sandbox.TsugiCore, 'object', 'core.js must expose TsugiCore');
@@ -275,6 +277,78 @@ test('the app boots and its main flows work without a browser engine', { skip: !
     await wait(200);
     assert.ok(document.querySelectorAll('#rows .row').length > 0, 'list rows render');
     assert.ok(document.querySelectorAll('#stats dl dd').length > 0, 'list stats render');
+  });
+
+
+  await t.test('recently viewed, quick play and the back-to-top control', async () => {
+    hash('#/');
+    await wait(260);
+    assert.equal($('recent').hidden, false, 'the recent rail appears once a title has been opened');
+    assert.ok(document.querySelectorAll('#recent-row .card').length >= 1);
+    assert.match(store.get('tsugi-recent-v1') || '', /One Piece/);
+
+    const quick = document.querySelector('#rows-home .card .quick');
+    assert.ok(quick, 'watchable cards offer a quick play action');
+    assert.equal(quick.getAttribute('href'), '#/watch/21');
+
+    const top = $('back-top');
+    assert.ok(top, 'the back-to-top control is created');
+    assert.equal(top.hasAttribute('data-on'), false, 'hidden until the page has been scrolled');
+    sandbox.scrollY = 900;
+    target.dispatch('scroll');
+    await wait(60);
+    assert.equal(top.hasAttribute('data-on'), true, 'visible after scrolling down');
+    assert.equal(document.querySelector('.top').classList.contains('tucked'), true, 'the header tucks away while reading');
+    sandbox.scrollY = 0;
+    target.dispatch('scroll');
+    await wait(60);
+    assert.equal(top.hasAttribute('data-on'), false);
+    assert.equal(document.querySelector('.top').classList.contains('tucked'), false, 'and comes back at the top');
+  });
+
+  await t.test('touch feedback marks the pressed surface and releases it', async () => {
+    const card = document.querySelector('#rows-home .card');
+    fire(card, 'pointerdown');
+    assert.equal(card.classList.contains('is-pressed'), true, 'a pressed card sinks');
+    fire(card, 'pointerup');
+    assert.equal(card.classList.contains('is-pressed'), false, 'and rises again on release');
+  });
+
+  await t.test('settings page saves the animation and density choices', async () => {
+    hash('#/settings');
+    await wait(140);
+    assert.match($('text').textContent, /Settings/);
+    assert.equal(document.querySelector('[data-motion-set="full"]').getAttribute('aria-pressed'), 'true', 'the saved motion level is shown');
+    assert.equal(document.querySelector('[data-density-set="comfortable"]').getAttribute('aria-pressed'), 'true');
+
+    fire(document.querySelector('[data-density-set="compact"]'), 'click');
+    await wait(60);
+    assert.equal(document.documentElement.dataset.density, 'compact');
+    assert.equal(store.get('tsugi-density'), 'compact', 'the choice is remembered');
+
+    fire(document.querySelector('[data-motion-set="calm"]'), 'click');
+    await wait(60);
+    assert.equal(document.documentElement.dataset.motion, 'calm');
+    assert.equal(store.get('tsugi-motion'), 'calm');
+    assert.equal(document.querySelector('[data-motion-set="calm"]').getAttribute('aria-pressed'), 'true');
+
+    // Clearing recently viewed empties the rail and the saved list.
+    fire(document.querySelector('[data-recent-clear]'), 'click');
+    await wait(80);
+    assert.deepEqual(JSON.parse(store.get('tsugi-recent-v1')), []);
+  });
+
+  await t.test('an emptied list explains itself instead of showing a blank page', async () => {
+    hash('#/list');
+    await wait(200);
+    const del = document.querySelector('#rows [data-del]');
+    assert.ok(del, 'the saved title is still listed');
+    fire(del, 'click');
+    await wait(120);
+    const empty = document.querySelector('#rows .empty');
+    assert.ok(empty, 'an empty list gets an explained state');
+    assert.match(empty.textContent, /Your list is empty/);
+    assert.ok(empty.querySelector('a[href="#/browse"]'), 'and a way out of it');
   });
 
   await t.test('search suggests titles, then the text pages and schedule render', async () => {

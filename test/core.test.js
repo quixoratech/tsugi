@@ -365,3 +365,69 @@ test('scheduleIdle calls requestIdleCallback as a window method', () => {
   assert.equal(core.scheduleIdle(() => ran3++, angry), false);
   assert.equal(ran3, 1);
 });
+
+test('motion and density preferences are validated, never trusted', () => {
+  // Anything unrecognised falls back to the default, so a corrupted value cannot
+  // leave the site in an unreadable state.
+  assert.equal(core.parseMotion('full'), 'full');
+  assert.equal(core.parseMotion('calm'), 'calm');
+  assert.equal(core.parseMotion('minimal'), 'minimal');
+  assert.equal(core.parseMotion('ludicrous'), 'full');
+  assert.equal(core.parseMotion(null), 'full');
+  assert.equal(core.parseDensity('compact'), 'compact');
+  assert.equal(core.parseDensity('comfortable'), 'comfortable');
+  assert.equal(core.parseDensity('tiny'), 'comfortable');
+  assert.deepEqual(core.MOTION_MODES, ['full', 'calm', 'minimal']);
+  assert.deepEqual(core.DENSITIES, ['comfortable', 'compact']);
+});
+
+test('createMotion keeps the system setting as a ceiling and survives blocked storage', () => {
+  const store = v => ({ get: () => v });
+  const reading = m => ({ get mode() { return m; }, get system() { return false; }, get calm() { return m !== 'full'; }, get minimal() { return m === 'minimal'; } });
+  assert.equal(core.createMotion(store('calm')).calm, true);
+  assert.equal(core.createMotion(store('full')).calm, false);
+  assert.equal(core.createMotion(store('minimal')).minimal, true);
+
+  // Storage that throws (private modes) must not break the first paint.
+  const angry = { get() { throw new Error('blocked'); } };
+  const motion = core.createMotion(angry);
+  assert.equal(motion.mode, 'full');
+  assert.equal(motion.calm, false, 'no system query in Node, so full motion is the default');
+  assert.equal(motion.set('calm'), 'calm');
+  assert.equal(motion.mode, 'calm');
+  assert.equal(motion.set('nonsense'), 'full');
+
+  // A matching system query makes "full" calm anyway.
+  const original = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  const systems = core.createMotion(store('full'));
+  assert.equal(systems.calm, true);
+  assert.equal(systems.system, true);
+  assert.equal(systems.minimal, false, 'the system asks for less motion, not for none');
+  globalThis.matchMedia = original;
+  void reading;
+});
+
+test('recently viewed stays short, unique and free of junk', () => {
+  const good = [{ id: 1, title: 'One Piece', cover: 'https://s4.anilist.co/a.jpg', at: 10 }];
+  assert.deepEqual(core.parseRecent(JSON.stringify(good)), good);
+  // Duplicates collapse to the first (newest) copy.
+  assert.deepEqual(core.parseRecent([good[0], good[0]]), good);
+  // Junk entries are dropped, not repaired into something odd.
+  for (const junk of [[{ id: 'x', title: 'A' }], [{ id: 2 }], [{ id: 2, title: '   ' }], [null], ['x'], [1, 2]]) {
+    assert.deepEqual(core.parseRecent(junk), []);
+  }
+  assert.deepEqual(core.parseRecent('not json'), []);
+  assert.deepEqual(core.parseRecent(null), []);
+  // Non-https artwork is not kept: it could never be shown anyway.
+  assert.equal(core.parseRecent([{ id: 3, title: 'B', cover: 'http://x/y.jpg' }])[0].cover, '');
+  // Newest first, one entry per id, capped.
+  let items = [];
+  for (let i = 1; i <= core.RECENT_MAX + 5; i++) items = core.pushRecent(items, { id: i, title: `T${i}`, cover: '', at: i });
+  assert.equal(items.length, core.RECENT_MAX);
+  assert.equal(items[0].id, core.RECENT_MAX + 5);
+  items = core.pushRecent(items, { id: 3, title: 'T3 again', cover: '', at: 99 });
+  assert.equal(items[0].id, 3, 're-opening a title moves it to the front');
+  assert.equal(items.filter(e => e.id === 3).length, 1);
+  assert.deepEqual(core.pushRecent([], { id: 0, title: 'no id' }), []);
+});

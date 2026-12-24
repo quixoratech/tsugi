@@ -32,9 +32,76 @@
     cache: 'tsugi-cache',
     theme: 'tsugi-theme',
     autonext: 'tsugi-autonext',
+    recent: 'tsugi-recent-v1',
+    motion: 'tsugi-motion',
+    density: 'tsugi-density',
   };
 
   const LIST_DOC = { app: 'tsugi', version: 1 };
+
+  /* ---------- Viewing preferences ----------
+
+     Two saved choices, both validated on read so a hand-edited or corrupted value can
+     never break the first paint: how much motion to show, and how dense the cards are. */
+
+  const MOTION_MODES = ['full', 'calm', 'minimal'];
+  const DENSITIES = ['comfortable', 'compact'];
+  const parseMotion = v => (MOTION_MODES.includes(v) ? v : 'full');
+  const parseDensity = v => (DENSITIES.includes(v) ? v : 'comfortable');
+
+  /* One source of truth for "should this device see motion?". The system setting is a
+     ceiling: choosing "full" never overrides prefers-reduced-motion. */
+  function createMotion(storage) {
+    const media = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let mode = 'full';
+    try { mode = parseMotion(storage && storage.get(KEYS.motion)); } catch { /* storage blocked */ }
+    return {
+      get mode() { return mode; },
+      get system() { return !!(media && media.matches); },
+      get calm() { return (media && media.matches) || mode !== 'full'; },
+      get minimal() { return mode === 'minimal'; },
+      set(next) { mode = parseMotion(next); return mode; },
+    };
+  }
+
+  /* ---------- Recently viewed ----------
+
+     Opening a details panel is a weaker signal than watching, so it is kept apart from
+     the watch history: a short, bounded list of titles the visitor looked at last. */
+
+  const RECENT_MAX = 12;
+  function cleanRecent(e) {
+    if (!e || typeof e !== 'object') return null;
+    const id = Number(e.id);
+    if (!Number.isInteger(id) || id <= 0 || id > 1e9) return null;
+    const title = typeof e.title === 'string' ? e.title.trim().slice(0, 200) : '';
+    if (!title) return null;
+    const cover = typeof e.cover === 'string' && /^https:\/\//.test(e.cover) ? e.cover : '';
+    const at = Number(e.at);
+    return { id, title, cover, at: Number.isFinite(at) && at > 0 ? at : 0 };
+  }
+  function parseRecent(raw) {
+    try {
+      const list = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+      if (!Array.isArray(list)) return [];
+      const seen = new Set(), out = [];
+      for (const item of list) {
+        const clean = cleanRecent(item);
+        if (!clean || seen.has(clean.id)) continue;
+        seen.add(clean.id);
+        out.push(clean);
+        if (out.length === RECENT_MAX) break;
+      }
+      return out;
+    } catch { return []; }
+  }
+  // Newest first, one entry per title, never longer than RECENT_MAX.
+  function pushRecent(items, entry) {
+    const clean = cleanRecent(entry);
+    if (!clean) return parseRecent(items);
+    const rest = parseRecent(items).filter(e => e.id !== clean.id);
+    return [clean, ...rest].slice(0, RECENT_MAX);
+  }
 
   /* ---------- Text and URL safety ---------- */
 
@@ -544,6 +611,8 @@
     epNumber, normalizeAniEpisodes, resolveEpisode, langForEpisode, playable, adaptAniState,
     sources, services,
     cleanEntry, parseList, serializeList, listDocument, parseListDocument, parsePast, parseCache,
+    MOTION_MODES, DENSITIES, parseMotion, parseDensity, createMotion,
+    RECENT_MAX, cleanRecent, parseRecent, pushRecent,
     historyEntry, continueItems, historyItems,
     browseHash, parseBrowseFilters,
     seasonAt, wait, ago, mmss,

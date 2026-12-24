@@ -1,7 +1,11 @@
 'use strict';
 /* ---------- Motion. Everything here is skipped when the device asks for reduced motion. ---------- */
 
-const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+/* The motion level is decided in one place (core.js:createMotion): the system's
+   prefers-reduced-motion is a ceiling, and Settings can ask for less. `calm` keeps the
+   shape every caller already expects - a thing with a live `.matches`. */
+const motion = TsugiCore.createMotion(store);
+const calm = { get matches() { return motion.calm; } };
 
 /* `lite` is decided once, by theme.js in <head>, before the page paints: low-memory and
    data-saver devices keep the visual polish but skip expensive decorative effects. */
@@ -49,9 +53,11 @@ if ('MutationObserver' in window) new MutationObserver(list => {
   }
 }).observe(document.querySelector('main'), { childList: true, subtree: true });
 
-/* A ripple spreads from where a button is pressed. */
+/* A ripple spreads from where a control is pressed. One delegated listener, and the
+   element clips it, so no layout work is done per press. */
 document.addEventListener('pointerdown', ev => {
-  const b = !calm.matches && ev.target.closest?.('.btn, .tool, .tabs button, .top nav a');
+  if (calm.matches || motion.minimal) return;
+  const b = ev.target.closest?.('.btn, .tool, .icon, .add, .tabs button, .top nav a, .genre, .ep, .seg button, #back-top');
   if (!b || b.disabled) return;
   const r = b.getBoundingClientRect(), i = document.createElement('i');
   i.className = 'ripple';

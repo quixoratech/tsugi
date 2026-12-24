@@ -19,22 +19,24 @@
 <meta name="twitter:title" content="Tsugi · Watch and track anime">
 <meta name="twitter:description" content="Discover anime, see what airs next in your timezone, and keep track of every episode.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="theme.js?v=20261224c"></script>
+<script src="theme.js?v=20261224e"></script>
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://ani.pm" crossorigin>
 <link rel="preload" href="fonts/dela-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261224c">
-<link rel="stylesheet" href="polish.css?v=20261224c">
-<script defer src="core.js?v=20261224c"></script>
-<script defer src="app.js?v=20261224c"></script>
-<script defer src="fx.js?v=20261224c"></script>
-<script defer src="home.js?v=20261224c"></script>
-<script defer src="watch.js?v=20261224c"></script>
-<script defer src="search.js?v=20261224c"></script>
-<script defer src="pages.js?v=20261224c"></script>
-<script defer src="main.js?v=20261224c"></script>
+<link rel="stylesheet" href="style.css?v=20261224e">
+<link rel="stylesheet" href="polish.css?v=20261224e">
+<link rel="stylesheet" href="cinema.css?v=20261224e">
+<script defer src="core.js?v=20261224e"></script>
+<script defer src="app.js?v=20261224e"></script>
+<script defer src="fx.js?v=20261224e"></script>
+<script defer src="ui.js?v=20261224e"></script>
+<script defer src="home.js?v=20261224e"></script>
+<script defer src="watch.js?v=20261224e"></script>
+<script defer src="search.js?v=20261224e"></script>
+<script defer src="pages.js?v=20261224e"></script>
+<script defer src="main.js?v=20261224e"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -46,19 +48,21 @@
   <a class="brand" href="#/" aria-label="Tsugi home">Tsugi<span lang="ja" aria-hidden="true">次</span></a>
   <form class="search" id="search" role="search">
     <input id="q" type="search" placeholder="Search anime" aria-label="Search anime" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hints" aria-autocomplete="list">
+    <button class="sr" type="submit">Search</button>
     <div id="hints" role="listbox" aria-label="Suggestions" hidden></div>
   </form>
   <nav aria-label="Main">
-    <a href="#/" data-nav="home">Home</a>
-    <a href="#/browse" data-nav="browse">Browse</a>
-    <a href="#/browse?tab=free" data-nav="free">Watch on YouTube</a>
-    <a class="wide" href="#/browse?tab=popular" data-nav="popular">Popular</a>
-    <a class="wide" href="#/latest" data-nav="latest">Latest</a>
-    <a href="#/week" data-nav="week">Schedule</a>
-    <a href="#/list" data-nav="list">My list <span id="list-count"></span></a>
+    <a href="#/" data-nav="home"><span class="g" aria-hidden="true">⌂</span>Home</a>
+    <a href="#/browse" data-nav="browse"><span class="g" aria-hidden="true">▦</span>Browse</a>
+    <a href="#/browse?tab=free" data-nav="free"><span class="g" aria-hidden="true">▶</span>Watch on YouTube</a>
+    <a class="wide" href="#/browse?tab=popular" data-nav="popular"><span class="g" aria-hidden="true">★</span>Popular</a>
+    <a class="wide" href="#/latest" data-nav="latest"><span class="g" aria-hidden="true">◷</span>Latest</a>
+    <a href="#/week" data-nav="week"><span class="g" aria-hidden="true">▤</span>Schedule</a>
+    <a href="#/list" data-nav="list"><span class="g" aria-hidden="true">✓</span><span>My list <span id="list-count"></span></span></a>
   </nav>
   <div class="tools">
     <button class="tool" id="surprise" type="button">Surprise me</button>
+    <a class="tool settings" href="#/settings">Settings</a>
     <button class="tool" id="theme" type="button" aria-label="Switch colour theme">Theme</button>
   </div>
 </header>
@@ -70,6 +74,10 @@
     <section class="cont" id="cont" aria-labelledby="cont-title" hidden>
       <div class="rail-head"><h2 id="cont-title">Continue watching</h2><a href="#/history">Watch history</a></div>
       <div class="cont-row" id="cont-row"></div>
+    </section>
+    <section class="recent" id="recent" aria-labelledby="recent-title" hidden>
+      <div class="rail-head"><h2 id="recent-title">Recently viewed</h2><button class="recent-clear" data-recent-clear type="button">Clear</button></div>
+      <div class="rail" id="recent-row"></div>
     </section>
     <section class="air" id="air" aria-labelledby="air-title">
       <div class="air-head"><h2 id="air-title">On air next</h2><p>Next 24 hours, in your local time</p></div>
@@ -92,7 +100,7 @@
     <h2 id="result-title" class="result-title" hidden>Search results</h2>
     <div class="grid" id="grid"></div>
     <div id="grid-msg" role="status"></div>
-    <button class="btn more" id="more" hidden>Load more</button>
+    <button class="btn more" id="more" type="button" hidden>Load more</button>
   </section>
 
   <section id="week" class="page" hidden>
@@ -105,12 +113,12 @@
     <header class="page-intro"><p class="eyebrow">JUST AIRED</p><h2>Latest episodes</h2><p>Recently broadcast episodes, newest first. Streaming services may list an episode later than its broadcast.</p></header>
     <div id="latest-list"></div>
     <div id="latest-msg" role="status"></div>
-    <button class="btn more" id="latest-more" hidden>Load more</button>
+    <button class="btn more" id="latest-more" type="button" hidden>Load more</button>
   </section>
 
   <section id="history" class="page" hidden>
     <header class="page-intro"><p class="eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Watch history</h2><p>Your recent playback is saved on this device. Select an entry to continue.</p></header>
-    <div class="list-head"><span></span><div><button class="btn quiet" id="clear-history">Clear history</button></div></div>
+    <div class="list-head"><span></span><div><button class="btn quiet" id="clear-history" type="button">Clear history</button></div></div>
     <div id="history-list"></div>
   </section>
 
@@ -128,9 +136,9 @@
     <div class="list-head">
       <span></span>
       <div>
-        <button class="btn quiet" id="pick">Pick for me</button>
-        <button class="btn quiet" id="export">Export</button>
-        <button class="btn quiet" id="import">Import</button>
+        <button class="btn quiet" id="pick" type="button">Pick for me</button>
+        <button class="btn quiet" id="export" type="button">Export</button>
+        <button class="btn quiet" id="import" type="button">Import</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
       </div>
     </div>
@@ -159,7 +167,7 @@
       </nav>
       <nav class="footer-group" aria-label="Information">
         <h2>Information</h2>
-        <a href="#/about">About Tsugi</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a><a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList data ↗</a>
+        <a href="#/about">About Tsugi</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a><a href="#/settings">Settings</a><a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList data ↗</a>
       </nav>
     </div>
     <div class="footer-bottom">
@@ -171,7 +179,7 @@
   </div>
 </footer>
 
-<dialog id="detail" aria-labelledby="d-title"></dialog>
+<dialog id="detail" aria-labelledby="d-title" aria-label="Anime details"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>This site needs JavaScript to load anime.</noscript>
 </body>
