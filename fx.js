@@ -7,7 +7,7 @@
 const motion = TsugiCore.createMotion(store);
 const calm = { get matches() { return motion.calm; } };
 
-/* `lite` is decided once, by theme.js in <head>, before the page paints: low-memory and
+/* `lite` is decided once, by the inline bootstrap in <head>, before the page paints: low-memory and
    data-saver devices keep the visual polish but skip expensive decorative effects. */
 
 // Older Android WebViews may not implement IntersectionObserver. Fall back to immediate visibility.

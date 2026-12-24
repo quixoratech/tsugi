@@ -200,6 +200,30 @@ function setFilters(change, replace) {
   else location.hash = hash;
 }
 
+const GRID_QUERY = `query($page:Int,$perPage:Int,$q:String,$sort:[MediaSort],$season:MediaSeason,$year:Int,$genre:String,$format:MediaFormat,$licensed:[Int]){
+      Page(page:$page,perPage:$perPage){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,search:$q,sort:$sort,season:$season,seasonYear:$year,genre:$genre,format:$format,licensedById_in:$licensed){${CARD}}}}`;
+
+function gridVars(at) {
+  const vars = { page: at, perPage: PER_PAGE, ...(filters.q ? { q: filters.q, sort: ['SEARCH_MATCH'] } : TABS[filters.tab].vars) };
+  if (filters.genre) vars.genre = filters.genre;
+  if (filters.format) vars.format = filters.format;
+  if (filters.year && !vars.year) vars.year = +filters.year;
+  return vars;
+}
+
+/* Hovering or focusing "Load more" fetches the next page into the client cache, so the
+   press resolves from memory. It costs one request the visitor was about to make
+   anyway, and gql() already de-duplicates an in-flight request for the same page. */
+let prefetched = '';
+function prefetchNextPage() {
+  if (!morePage) return;
+  const at = page + 1, vars = gridVars(at), key = at + JSON.stringify(vars);
+  if (key === prefetched) return;
+  prefetched = key;
+  gql(GRID_QUERY, vars).catch(() => { prefetched = ''; });
+}
+let morePage = false;
+
 async function loadGrid(append) {
   const run = ++runId, grid = $('grid'), msg = $('grid-msg'), more = $('more');
   page = append ? page + 1 : 1;
@@ -211,13 +235,9 @@ async function loadGrid(append) {
     grid.innerHTML = '<div class="card skel"><div class="cover"></div></div>'.repeat(12);
   }
   // Search looks through everything, so the tab's season and sort do not apply to it.
-  const vars = { page, perPage: PER_PAGE, ...(filters.q ? { q: filters.q, sort: ['SEARCH_MATCH'] } : TABS[filters.tab].vars) };
-  if (filters.genre) vars.genre = filters.genre;
-  if (filters.format) vars.format = filters.format;
-  if (filters.year && !vars.year) vars.year = +filters.year;
+  const vars = gridVars(page);
   try {
-    const { Page } = await gql(`query($page:Int,$perPage:Int,$q:String,$sort:[MediaSort],$season:MediaSeason,$year:Int,$genre:String,$format:MediaFormat,$licensed:[Int]){
-      Page(page:$page,perPage:$perPage){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,search:$q,sort:$sort,season:$season,seasonYear:$year,genre:$genre,format:$format,licensedById_in:$licensed){${CARD}}}}`, vars);
+    const { Page } = await gql(GRID_QUERY, vars);
     if (run !== runId) return;
     if (!append) grid.innerHTML = '';
     // Rankings can shift between pages, which would repeat a title.
@@ -226,6 +246,7 @@ async function loadGrid(append) {
     grid.insertAdjacentHTML('beforeend', items.map(card).join(''));
     reveal(grid);
     more.hidden = !Page.pageInfo.hasNextPage;
+    morePage = !!Page.pageInfo.hasNextPage;
     if (!grid.children.length) msg.innerHTML = emptyState({
       glyph: '⌕',
       title: 'No anime matches',
@@ -237,6 +258,7 @@ async function loadGrid(append) {
     if (run !== runId) return;
     if (append) page--; else grid.innerHTML = '';
     more.hidden = true;
+    morePage = false;
     msg.innerHTML = `<div class="msg"><p>${esc(err.message)}</p><button class="btn" data-retry="${append ? 'more' : 'grid'}">Try again</button></div>`;
   }
   more.disabled = false;

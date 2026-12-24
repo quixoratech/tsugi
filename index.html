@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Keep this policy and the one in vercel.json identical; tests/csp.test.js fails if they drift.
      Directives are explained in README.md ("Content Security Policy"). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pndCqnEvZcramdz0UuYpour0t/u7m2iDeXtQqbCLs0c=' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#07091a">
 <meta name="color-scheme" content="dark light">
@@ -19,24 +19,42 @@
 <meta name="twitter:title" content="Tsugi · Watch and track anime">
 <meta name="twitter:description" content="Discover anime, see what airs next in your timezone, and keep track of every episode.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="theme.js?v=20261224e"></script>
+<script>
+  // Loaded in <head> so the page never flashes the wrong theme, density or motion level.
+  try { document.documentElement.dataset.theme = localStorage.getItem('tsugi-theme') === 'light' ? 'light' : 'dark'; } catch { /* storage blocked: dark */ }
+
+  // Saved viewing preferences (see Settings). Read here, not in ui.js, so the first paint
+  // already uses the right card density and honours the chosen motion level.
+  try {
+    const root = document.documentElement;
+    root.dataset.density = localStorage.getItem('tsugi-density') === 'compact' ? 'compact' : 'comfortable';
+    const motion = localStorage.getItem('tsugi-motion');
+    root.dataset.motion = motion === 'calm' || motion === 'minimal' ? motion : 'full';
+  } catch { /* storage blocked: the defaults are fine */ }
+
+  // Weak phones and data-saver get the same site without blur, glow and slow pans.
+  {
+    const net = navigator.connection || {};
+    if (navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 || net.saveData || /2g|3g/.test(net.effectiveType || '')) document.documentElement.classList.add('lite');
+  }
+</script>
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://ani.pm" crossorigin>
 <link rel="preload" href="fonts/dela-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261224e">
-<link rel="stylesheet" href="polish.css?v=20261224e">
-<link rel="stylesheet" href="cinema.css?v=20261224e">
-<script defer src="core.js?v=20261224e"></script>
-<script defer src="app.js?v=20261224e"></script>
-<script defer src="fx.js?v=20261224e"></script>
-<script defer src="ui.js?v=20261224e"></script>
-<script defer src="home.js?v=20261224e"></script>
-<script defer src="watch.js?v=20261224e"></script>
-<script defer src="search.js?v=20261224e"></script>
-<script defer src="pages.js?v=20261224e"></script>
-<script defer src="main.js?v=20261224e"></script>
+<link rel="stylesheet" href="style.css?v=20261224f">
+<link rel="stylesheet" href="polish.css?v=20261224f">
+<link rel="stylesheet" href="cinema.css?v=20261224f">
+<script defer src="core.js?v=20261224f"></script>
+<script defer src="app.js?v=20261224f"></script>
+<script defer src="fx.js?v=20261224f"></script>
+<script defer src="ui.js?v=20261224f"></script>
+<script defer src="home.js?v=20261224f"></script>
+<script defer src="watch.js?v=20261224f"></script>
+<script defer src="search.js?v=20261224f"></script>
+<script defer src="pages.js?v=20261224f"></script>
+<script defer src="main.js?v=20261224f"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>

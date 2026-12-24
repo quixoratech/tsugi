@@ -179,8 +179,11 @@ test('the app boots and its main flows work without a browser engine', { skip: !
 
   const ctx = vm.createContext(sandbox);
   await t.test('every script parses and boots in load order', () => {
-    // theme.js is inline in <head> and runs before the deferred bundle, exactly as on the page.
-    for (const file of ['theme.js', 'core.js', 'app.js', 'fx.js', 'ui.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js']) {
+    // The inline bootstrap in <head> runs before the deferred bundle, exactly as on the page.
+    const inline = read('index.html').match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(inline, 'index.html has an inline bootstrap script');
+    assert.doesNotThrow(() => vm.runInContext(inline[1], ctx, { filename: 'index.html#inline' }), 'the inline bootstrap threw');
+    for (const file of ['core.js', 'app.js', 'fx.js', 'ui.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js']) {
       assert.doesNotThrow(() => vm.runInContext(read(file), ctx, { filename: file }), `${file} threw on boot`);
     }
     assert.equal(typeof sandbox.TsugiCore, 'object', 'core.js must expose TsugiCore');
