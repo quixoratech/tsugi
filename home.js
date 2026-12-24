@@ -4,13 +4,15 @@
 const HERO_MS = 8000;
 let heroItems = [], heroAt = 0, heroTimer = 0, heroPaused = calm.matches, heroHeld = false;
 
-const heroArt = m => innerWidth < 681 ? m.coverImage.extraLarge || m.coverImage.large : m.bannerImage;
+const heroArt = m => (innerWidth < 681
+  ? (m.coverImage.extraLarge || m.coverImage.large)
+  : (m.bannerImage || m.coverImage.extraLarge || m.coverImage.large));
 async function loadHero() {
   const box = $('hero');
   box.innerHTML = '<div class="hero-load"></div>';
   try {
     await instant(`query{Page(perPage:10){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
-      const items = Page.media.filter(m => safeUrl(m.bannerImage)).slice(0, 5);
+      const items = Page.media.filter(m => safeUrl(heroArt(m))).slice(0, 5);
       if (!items.length || items.map(m => m.id).join() === heroItems.map(m => m.id).join()) return;
       heroItems = items;
       heroItems.forEach(m => known.set(m.id, m));
@@ -52,7 +54,7 @@ function heroClock() {
   $('hero').classList.toggle('still', stop);
   const b = $('hero').querySelector('[data-hero-pause]');
   if (b) { b.textContent = heroPaused ? '▶' : '❚❚'; b.setAttribute('aria-label', heroPaused ? 'Play slideshow' : 'Pause slideshow'); }
-  if (!stop && !document.hidden && view === 'home' && !detail.open && heroItems.length) {
+  if (!stop && !document.hidden && view === 'home' && !dialogOpen() && heroItems.length) {
     heroTimer = setTimeout(() => showHero(heroAt + 1), HERO_MS);
   }
 }
@@ -63,19 +65,21 @@ for (const [on, held] of [['mouseenter', true], ['mouseleave', false], ['focusin
 
 /* ---------- Airing ---------- */
 
-const AIR = `query($a:Int,$b:Int){Page(perPage:50){airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{${CARD} isAdult}}}}`;
+const AIR = `query($page:Int,$perPage:Int,$a:Int,$b:Int){Page(page:$page,perPage:$perPage){pageInfo{hasNextPage}
+  airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{${CARD} isAdult}}}}`;
 const clock = at => at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-function wait(at) {
-  const s = Math.floor((at - Date.now()) / 1000);
-  if (s <= 0) return 'Aired';
-  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
-  return h ? `in ${h} h ${m} min` : `in ${m} min ${s % 60} s`;
-}
-async function airing(from, to) {
-  const data = await gql(AIR, { a: from, b: to });
-  const items = data.Page.airingSchedules.filter(s => s.media && !s.media.isAdult);
-  items.forEach(s => known.set(s.media.id, s.media));
-  return items;
+
+/* AniList returns at most 50 airings per page, and a busy day has more than that, so
+   the whole window is walked until AniList says there is nothing left. `truncated` is
+   shown to the visitor instead of quietly losing episodes. */
+const AIR_MAX_PAGES = 6;
+async function airingsBetween(from, to) {
+  return collectAirings(async (page, perPage) => {
+    const { Page } = await gql(AIR, { page, perPage, a: from, b: to });
+    const items = (Page.airingSchedules || []).filter(s => s.media && !s.media.isAdult);
+    items.forEach(s => known.set(s.media.id, s.media));
+    return { items, hasNextPage: Page.pageInfo?.hasNextPage };
+  }, { maxPages: AIR_MAX_PAGES });
 }
 async function loadAiring() {
   const box = $('air-list');
@@ -83,12 +87,14 @@ async function loadAiring() {
   const from = Math.floor(Date.now() / 300e3) * 300;
   box.innerHTML = '<li class="air-msg">Loading the schedule…</li>';
   try {
-    const items = (await airing(from, from + 86400)).filter(s => s.airingAt * 1000 > Date.now());
+    const { items: all, truncated } = await airingsBetween(from, from + 86400);
+    const items = all.filter(s => s.airingAt * 1000 > Date.now());
     box.innerHTML = items.map((s, i) => {
       const m = s.media, at = new Date(s.airingAt * 1000);
       return `<li style="--i:${Math.min(i, 8)}"><time datetime="${at.toISOString()}">${clock(at)}</time><span class="in" data-at="${+at}">${wait(at)}</span>
         <a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"><span><b>${esc(nameOf(m))}</b><small>Episode ${s.episode}</small></span></a></li>`;
     }).join('') || '<li class="air-msg">Nothing is scheduled in the next 24 hours.</li>';
+    if (truncated) box.insertAdjacentHTML('beforeend', '<li class="air-msg">Today is unusually busy, so only the first part of the schedule is listed. The schedule page shows each day in full.</li>');
   } catch (err) {
     box.innerHTML = `<li class="air-msg"><p>${esc(err.message)}</p><button class="btn" data-retry="air">Try again</button></li>`;
   }
@@ -114,7 +120,7 @@ async function renderWeek() {
   pill($('days'));
   box.innerHTML = '<div class="msg"><p>Loading the schedule…</p></div>';
   try {
-    const items = await airing(start(day) / 1000 - 1, start(day + 1) / 1000);
+    const { items, truncated } = await airingsBetween(start(day) / 1000 - 1, start(day + 1) / 1000);
     if (run !== dayRun) return;
     box.innerHTML = items.map(s => {
       const m = s.media, at = new Date(s.airingAt * 1000);
@@ -122,6 +128,7 @@ async function renderWeek() {
         <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${m.episodes ? ` of ${m.episodes}` : ''}, <span data-at="${+at}">${wait(at)}</span></p></div>
         <button class="add" data-add="${m.id}"></button></article>`;
     }).join('') || '<div class="msg"><p>No episodes are scheduled for this day yet.</p></div>';
+    if (truncated) box.insertAdjacentHTML('beforeend', '<div class="msg"><p>This day has more episodes than AniList returns at once, so the list stops early. Choose another day or reload later.</p></div>');
     reveal(box);
     refreshMarks();
   } catch (err) {

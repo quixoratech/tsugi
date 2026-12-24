@@ -1,0 +1,30 @@
+{
+  "name": "tsugi",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Tsugi: discover anime, watch available episodes through embedded players, and track your progress. Plain HTML, CSS and JavaScript with no build step.",
+  "keywords": [
+    "anime",
+    "anilist",
+    "static-site",
+    "no-build"
+  ],
+  "license": "SEE LICENSE IN README.md",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "serve": "python3 -m http.server 8000",
+    "test": "node --test",
+    "test:watch": "node --test --watch",
+    "lint": "eslint .",
+    "syntax": "for f in core.js app.js fx.js home.js watch.js search.js pages.js main.js theme.js sw.js; do node --check \"$f\" || exit 1; done",
+    "verify": "npm run syntax && npm run lint && npm test",
+    "test:browser": "playwright test --config e2e/playwright.config.mjs"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "linkedom": "^0.18.15"
+  }
+}
