@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
@@ -12,7 +13,7 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const exists = f => fs.existsSync(path.join(ROOT, f));
 
 const SCRIPTS = ['core.js', 'app.js', 'fx.js', 'ui.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js'];
-const JS_FILES = [...SCRIPTS, 'theme.js', 'sw.js'];
+const JS_FILES = [...SCRIPTS, 'sw.js'];
 const SOURCES = Object.fromEntries(JS_FILES.map(f => [f, read(f)]));
 const INDEX = read('index.html');
 const NOTFOUND = read('404.html');
@@ -76,17 +77,24 @@ test('all cache-busting tokens agree and every script is loaded after core.js', 
   const tokens = new Set([...INDEX.matchAll(/\?v=([\w.]+)/g)].map(m => m[1]));
   assert.equal(tokens.size, 1, `index.html mixes cache versions: ${[...tokens].join(', ')}`);
 
+  // The pre-paint bootstrap is inline in <head>, before the first stylesheet, so the
+  // theme, density and motion level are right before anything is drawn and no request
+  // has to come back before the CSS is even discovered.
+  const inlineAt = INDEX.indexOf('<script>');
+  const firstCss = INDEX.indexOf('<link rel="stylesheet"');
+  assert.ok(inlineAt > 0 && inlineAt < firstCss, 'the inline bootstrap must come before the CSS');
+  assert.match(INDEX.slice(inlineAt, firstCss), /dataset\.theme\s*=/, 'the inline bootstrap sets the theme');
+  assert.match(INDEX.slice(inlineAt, firstCss), /tsugi-density/, 'it also applies the saved density');
+  assert.ok(!exists('theme.js'), 'theme.js was inlined; a copy on disk would drift');
+
   const allScripts = [...INDEX.matchAll(/<script[^>]+src="([^"?]+)/g)].map(m => m[1]);
-  // theme.js is inline in <head> on purpose: it sets the theme before the first paint.
-  assert.equal(allScripts[0], 'theme.js');
-  assert.ok(!/<script[^>]+src="theme\.js[^"]*"[^>]*defer/.test(INDEX), 'theme.js must not be deferred');
-  const order = allScripts.filter(f => f !== 'theme.js');
+  const order = allScripts;
   assert.equal(order[0], 'core.js', 'core.js must load first: every other script reads TsugiCore');
   assert.equal(order[order.length - 1], 'main.js', 'main.js must load last: it starts the app');
   assert.deepEqual(order, SCRIPTS, 'script list drifted from the documented load order');
 
   // No script file may be missing from the page.
-  const shipped = JS_FILES.filter(f => !['theme.js', 'sw.js'].includes(f));
+  const shipped = JS_FILES.filter(f => f !== 'sw.js');
   assert.deepEqual([...order].sort(), [...shipped].sort());
 });
 
@@ -148,6 +156,44 @@ test('the scripts avoid browser features outside the documented baseline', () =>
   // requestIdleCallback must never be called detached from window.
   assert.ok(!/requestIdleCallback \|\| setTimeout/.test(code), 'call requestIdleCallback as a window method (core.scheduleIdle)');
   assert.ok(!/https?:\\\/\\\/\*/.test(code), 'no wildcard hosts in code');
+});
+
+test('the inline bootstrap is allowed by the page CSP, and its hash is current', () => {
+  // script-src is 'self' plus two player origins, with no 'unsafe-inline': the inline
+  // bootstrap is allowed only by its own sha256. Edit the script and this fails, which is
+  // exactly the reminder needed, because a stale hash silently blocks the theme entirely.
+  for (const [page, html] of [['index.html', INDEX], ['404.html', read('404.html')]]) {
+    const inline = html.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(inline, `${page} keeps the bootstrap inline`);
+    const digest = createHash('sha256').update(inline[1], 'utf8').digest('base64');
+    const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
+    assert.ok(csp, `${page} has a CSP`);
+    assert.ok(!/'unsafe-inline'[^;]*script-src|script-src[^;]*'unsafe-inline'/.test(csp[1]), 'scripts stay strict');
+    assert.ok(csp[1].includes(`'sha256-${digest}'`), `${page} CSP must allow the inline bootstrap (sha256-${digest})`);
+  }
+});
+
+test('press feedback has exactly one mechanism, so nothing scales twice', () => {
+  const cinema = read('cinema.css');
+  const base = read('style.css');
+
+  // The old :active rules scaled `.btn`/`.tool`/`.icon`/`.add` by .94 while the new layer
+  // scaled them by .96 on the same press: two different amounts, and a visible jump. All
+  // press feedback now comes from the independent `scale` property, with :active and
+  // .is-pressed sharing one value.
+  assert.ok(!/:active\s*[,{][^}]*transform:\s*scale/.test(base), 'style.css must not scale on :active any more');
+  assert.match(cinema, /--ui-press:\s*\.?9\d/, 'there is one press depth');
+  assert.match(cinema, /:is\(:active,\s*\.is-pressed\)\s*\{\s*scale:\s*var\(--ui-press\)/, 'active and pressed share one rule');
+  assert.match(cinema, /@supports not \(scale: 1\)/, 'engines without the scale property get a transform fallback');
+
+  // Every pressable class must be in the shared rule, or it silently loses its feedback.
+  const shared = cinema.slice(cinema.indexOf('2. Interaction primitives'), cinema.indexOf('3. Header, navigation'));
+  for (const cls of ['.btn', '.tool', '.icon', '.add', '.tabs button', '.top nav a', '.genre', '.ep', '.card', '#back-top', '.quick']) {
+    assert.ok(shared.includes(cls), `${cls} is missing from the press rule`);
+  }
+  // And the script must still drive the same class.
+  assert.match(read('ui.js'), /\.classList\.add\('is-pressed'\)/);
+  assert.match(read('ui.js'), /\.classList\.remove\('is-pressed'\)/);
 });
 
 test('the shipped pages have the accessibility scaffolding the app relies on', () => {

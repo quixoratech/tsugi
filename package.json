@@ -19,7 +19,7 @@
     "test": "node --test",
     "test:watch": "node --test --watch",
     "lint": "eslint .",
-    "syntax": "for f in core.js app.js fx.js ui.js home.js watch.js search.js pages.js main.js theme.js sw.js; do node --check \"$f\" || exit 1; done",
+    "syntax": "for f in core.js app.js fx.js ui.js home.js watch.js search.js pages.js main.js sw.js; do node --check \"$f\" || exit 1; done",
     "verify": "npm run syntax && npm run lint && npm test",
     "test:browser": "playwright test --config e2e/playwright.config.mjs"
   },

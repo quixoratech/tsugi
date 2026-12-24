@@ -216,6 +216,9 @@ $('latest-more').addEventListener('click', () => loadLatest(true));
 
 for (const k of ['genre', 'format', 'year']) $(k).addEventListener('change', e => setFilters({ [k]: e.target.value }));
 $('more').addEventListener('click', () => loadGrid(true));
+// The moment someone reaches for "Load more", the next page is already on its way.
+$('more').addEventListener('pointerenter', prefetchNextPage, { passive: true });
+$('more').addEventListener('focus', prefetchNextPage);
 $('surprise').addEventListener('click', surprise);
 $('theme').addEventListener('click', flipTheme);
 $('pick').addEventListener('click', () => {

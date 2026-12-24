@@ -7,11 +7,12 @@ let heroItems = [], heroAt = 0, heroTimer = 0, heroPaused = calm.matches, heroHe
 const heroArt = m => (innerWidth < 681
   ? (m.coverImage.extraLarge || m.coverImage.large)
   : (m.bannerImage || m.coverImage.extraLarge || m.coverImage.large));
+/* Five is all the spotlight shows; asking for ten made the first request twice as big. */
 async function loadHero() {
   const box = $('hero');
   box.innerHTML = '<div class="hero-load"></div>';
   try {
-    await instant(`query{Page(perPage:10){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
+    await instant(`query{Page(perPage:5){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
       const items = Page.media.filter(m => safeUrl(heroArt(m))).slice(0, 5);
       if (!items.length || items.map(m => m.id).join() === heroItems.map(m => m.id).join()) return;
       heroItems = items;
@@ -66,21 +67,27 @@ for (const [on, held] of [['mouseenter', true], ['mouseleave', false], ['focusin
 
 /* ---------- Airing ---------- */
 
+/* Airing rows never show streaming links, so the response leaves them out: about a third
+   fewer bytes per page of the schedule, which is what the strip waits for. */
+const AIR_CARD = 'id title{romaji english native} coverImage{medium large extraLarge color} averageScore episodes duration format status seasonYear';
 const AIR = `query($page:Int,$perPage:Int,$a:Int,$b:Int){Page(page:$page,perPage:$perPage){pageInfo{hasNextPage}
-  airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{${CARD} isAdult}}}}`;
+  airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{${AIR_CARD} isAdult}}}}`;
 const clock = at => at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /* AniList returns at most 50 airings per page, and a busy day has more than that, so
    the whole window is walked until AniList says there is nothing left. `truncated` is
    shown to the visitor instead of quietly losing episodes. */
 const AIR_MAX_PAGES = 6;
-async function airingsBetween(from, to) {
+// The home strip is a preview of the next 24 hours, so it stops after two pages (100
+// episodes) instead of walking the whole window before drawing anything.
+const HOME_AIR_PAGES = 2;
+async function airingsBetween(from, to, maxPages = AIR_MAX_PAGES) {
   return collectAirings(async (page, perPage) => {
     const { Page } = await gql(AIR, { page, perPage, a: from, b: to });
     const items = (Page.airingSchedules || []).filter(s => s.media && !s.media.isAdult);
     items.forEach(s => known.set(s.media.id, s.media));
     return { items, hasNextPage: Page.pageInfo?.hasNextPage };
-  }, { maxPages: AIR_MAX_PAGES });
+  }, { maxPages });
 }
 async function loadAiring() {
   const box = $('air-list');
@@ -88,14 +95,14 @@ async function loadAiring() {
   const from = Math.floor(Date.now() / 300e3) * 300;
   box.innerHTML = '<li class="air-msg">Loading the schedule…</li>';
   try {
-    const { items: all, truncated } = await airingsBetween(from, from + 86400);
+    const { items: all, truncated } = await airingsBetween(from, from + 86400, HOME_AIR_PAGES);
     const items = all.filter(s => s.airingAt * 1000 > Date.now());
     box.innerHTML = items.map((s, i) => {
       const m = s.media, at = new Date(s.airingAt * 1000);
       return `<li style="--i:${Math.min(i, 8)}"><time datetime="${at.toISOString()}">${clock(at)}</time><span class="in" data-at="${+at}">${wait(at)}</span>
         <a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"><span><b>${esc(nameOf(m))}</b><small>Episode ${s.episode}</small></span></a></li>`;
     }).join('') || '<li class="air-msg">Nothing is scheduled in the next 24 hours.</li>';
-    if (truncated) box.insertAdjacentHTML('beforeend', '<li class="air-msg">Today is unusually busy, so only the first part of the schedule is listed. The schedule page shows each day in full.</li>');
+    if (truncated) box.insertAdjacentHTML('beforeend', '<li class="air-msg">Showing the next 100 episodes. The schedule page lists each day in full.</li>');
   } catch (err) {
     box.innerHTML = `<li class="air-msg"><p>${esc(err.message)}</p><button class="btn" data-retry="air">Try again</button></li>`;
   }

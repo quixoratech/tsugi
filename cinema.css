@@ -42,7 +42,9 @@
   --ui-shadow-3: 0 22px 54px rgb(0 0 0 / .34);
   --ui-glow: 0 0 22px -4px rgb(79 216 235 / .45);
 
-  --ui-press: .965;      /* how far a pressed surface sinks */
+  --ui-press: .96;       /* how far a pressed surface sinks */
+  --ui-press-in: 80ms;   /* the finger is already on it: respond at once */
+  --ui-press-out: 240ms; /* and let go gently */
   --ui-lift: -2px;       /* how far a hovered surface rises */
 
   --ui-d1: 110ms;        /* press */
@@ -79,13 +81,22 @@ html { scrollbar-color: var(--edge) transparent; }
 
 /* ---------------------------------------------------------------------------
    2. Interaction primitives
-   Every pressable surface shares one press behaviour, one focus ring and one
-   set of transitions. ui.js only adds or removes `.is-pressed`.
+
+   One press mechanism for the whole site: the independent `scale` property, driven by
+   either `:active` (instant, works before any script runs) or `.is-pressed` (added by
+   ui.js on pointerdown, so a touch that scrolls can be cancelled cleanly). Both set the
+   same variable, so nothing is ever scaled twice - that double-scaling is what made
+   buttons feel inconsistent before.
+
+   `scale` is used rather than `transform` because the section entrance animations
+   animate `transform`; the two never fight. Engines without the independent scale
+   property get a transform fallback at the end of this block.
    --------------------------------------------------------------------------- */
 
 :is(.btn, .tool, .icon, .add, .tabs button, .seg button, .top nav a, .chips a,
     .genre, .ep, .slot, .row, .past, .resume, .card, .quick, #back-top, #hints a,
-    .rail-head a, .footer-group a, .footer-back, .hero-pick button, .close) {
+    .rail-head a, .recent-clear, .footer-group a, .footer-back, .hero-pick button,
+    .close, .link, .more) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -94,33 +105,64 @@ html { scrollbar-color: var(--edge) transparent; }
   html:not([data-motion=minimal]) :is(
     .btn, .tool, .icon, .add, .tabs button, .seg button, .top nav a, .chips a,
     .genre, .ep, .slot, .row, .past, .resume, .card, .quick, #back-top,
-    .rail-head a, .footer-back, .hero-pick button) {
-    transition: scale var(--ui-d1) var(--ui-ease);
+    .rail-head a, .recent-clear, .footer-back, .hero-pick button, .close, .link, .more) {
+    transition:
+      scale var(--ui-press-out) var(--ui-ease),
+      background-color var(--ui-d2) linear,
+      border-color var(--ui-d2) linear,
+      color var(--ui-d2) linear,
+      box-shadow var(--ui-d2) var(--ui-ease);
   }
-  html:not([data-motion=minimal]) :is(
-    .btn, .tool, .icon, .add, .tabs button, .seg button, .top nav a, .chips a,
-    .genre, .ep, .slot, .row, .past, .resume, .card, .quick, #back-top,
-    .rail-head a, .footer-back, .hero-pick button).is-pressed {
-    scale: var(--ui-press);
-  }
-  /* Desktop gets the same feedback on hover, one step softer than a press. */
+
+  /* A light hover step, so a pointer gets feedback before it presses. */
   @media (hover: hover) {
-    html:not([data-motion=minimal]) :is(.genre, .ep, .resume, .quick, #back-top).is-pressed,
-    html:not([data-motion=minimal]) :is(.genre, .ep, .resume, .quick, #back-top):hover {
+    html:not([data-motion=minimal]) :is(.genre, .ep, .resume, .quick, #back-top, .hero-pick button):hover:not(.is-pressed) {
       scale: .985;
     }
   }
-}
 
-/* A press adds a soft inner light and an accent edge, never a hard flash. */
-@media (prefers-reduced-motion: no-preference) {
-  :is(.btn, .tool, .icon, .add, .tabs button, .seg button, #back-top).is-pressed {
+  html:not([data-motion=minimal]) :is(
+    .btn, .tool, .icon, .add, .tabs button, .seg button, .top nav a, .chips a,
+    .genre, .ep, .slot, .row, .past, .resume, .card, .quick, #back-top,
+    .rail-head a, .recent-clear, .footer-back, .hero-pick button, .close, .link, .more):is(:active, .is-pressed) {
+    scale: var(--ui-press);
+    transition:
+      scale var(--ui-press-in) var(--ui-ease),
+      background-color var(--ui-d2) linear,
+      border-color var(--ui-d2) linear,
+      color var(--ui-d2) linear,
+      box-shadow var(--ui-d2) var(--ui-ease);
+  }
+
+  /* A press adds a soft inner light and an accent edge, never a hard flash. */
+  :is(.btn, .tool, .icon, .add, .tabs button, .seg button, #back-top, .quick).is-pressed {
     box-shadow: inset 0 0 0 1px var(--ui-line-hot), var(--ui-shadow-1);
     border-color: var(--ui-line-hot);
   }
 }
 
-/* Focus is always visible, and never hidden behind a sticky header. */
+/* Fallback for engines without the independent `scale` property (iOS < 14.1, older
+   Chromium). Only controls and cards, whose transforms are not animated on entrance. */
+@supports not (scale: 1) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion=minimal]) :is(
+      .btn, .tool, .icon, .add, .tabs button, .seg button, .top nav a, .chips a,
+      .genre, .ep, .quick, #back-top, .rail-head a, .recent-clear, .footer-back,
+      .hero-pick button, .close, .link, .more) {
+      transition: transform var(--ui-press-out) var(--ui-ease), background-color var(--ui-d2) linear,
+        border-color var(--ui-d2) linear, color var(--ui-d2) linear;
+    }
+    html:not([data-motion=minimal]) :is(
+      .btn, .tool, .icon, .add, .tabs button, .seg button, .top nav a, .chips a,
+      .genre, .ep, .quick, #back-top, .rail-head a, .recent-clear, .footer-back,
+      .hero-pick button, .close, .link, .more):is(:active, .is-pressed) {
+      transform: scale(var(--ui-press));
+      transition-duration: var(--ui-press-in), var(--ui-d2), var(--ui-d2), var(--ui-d2);
+    }
+  }
+}
+
+/* Keyboard focus is always visible, and never hidden behind a sticky header. */
 :where(a, button, select, input, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

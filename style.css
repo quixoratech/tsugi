@@ -169,8 +169,7 @@ footer{padding:48px var(--pad) 28px;color:var(--soft);font-size:14px}
 .btn.go:hover{background:#5729cf;border-color:#5729cf}
 .btn.glass{background:rgb(7 9 26/.6);border-color:#fff;color:#fff}
 .btn.glass:hover{background:#fff;color:#16181d;border-color:#fff}
-.btn,.icon,.add,.tool{transition:background .2s,color .2s,transform .15s}
-.btn:active,.icon:active,.add:active,.tool:active{transform:scale(.94)}
+.btn,.icon,.add,.tool{transition:background .2s,color .2s}
 .hero-pick{position:relative;display:flex;gap:10px;align-items:flex-end;flex:none}
 .hero-pick button{border:0;padding:0;background:none;width:66px;position:relative;opacity:.65;transition:transform .3s,opacity .3s}
 .hero-pick button:hover,.hero-pick [aria-pressed=true]{opacity:1;transform:translateY(-8px)}
