@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      # Only developer tooling (ESLint, and linkedom for the DOM boot test) is installed;
+      # the site itself has no dependencies and no build step.
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Syntax check every script
+        run: npm run syntax
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit, contract and boot tests
+        run: npm test
+
+      - name: Validate JSON configuration
+        run: |
+          for f in package.json vercel.json .eslintrc.cjs; do node -e "require('./$f')" || exit 1; done

@@ -1,92 +1,50 @@
 'use strict';
+/* AniList access, the saved list, the browse grid and the details panel.
+
+   Shared helpers live in core.js, which is loaded first. This file is the one place
+   that pulls them out of window.TsugiCore into plain globals, so every later script
+   (fx, home, watch, search, pages, main) can use them without redeclaring anything.
+   See "Script load order" in README.md before reordering the <script> tags. */
+
+const {
+  STATUSES, FORMATS, GENRES, KEYS,
+  esc, safeUrl, safeCssUrl, color, nameOf, titleCase, plainText, https,
+  epNumber, normalizeAniEpisodes, resolveEpisode, langForEpisode, adaptAniState,
+  sources, services,
+  parseList, listDocument, parseListDocument,
+  parsePast, historyEntry, continueItems, historyItems,
+  browseHash, parseBrowseFilters,
+  seasonAt, wait, ago, mmss, collectAirings, chunk,
+  createApi, createStore,
+} = TsugiCore;
 
 const API = 'https://graphql.anilist.co';
-const STORE = 'tsugi-list-v1';
+const STORE = KEYS.list;
 const PER_PAGE = 30;
-const STATUSES = { watching: 'Watching', planned: 'Plan to watch', completed: 'Completed', paused: 'On hold', dropped: 'Dropped' };
-const FORMATS = { TV: 'TV', MOVIE: 'Movie', ONA: 'ONA', OVA: 'OVA', SPECIAL: 'Special', TV_SHORT: 'TV short', MUSIC: 'Music' };
-// "Hentai" is left out on purpose: every query below excludes adult titles.
-const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
 
 const $ = id => document.getElementById(id);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u) : '';
-const color = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#d3d8d8';
-const nameOf = m => m.title.english || m.title.romaji || m.title.native || 'Untitled';
-const titleCase = s => s ? s[0] + s.slice(1).toLowerCase().replace(/_/g, ' ') : '';
 
 /* ---------- API ---------- */
 
 const CARD = 'id title{romaji english native} coverImage{medium large extraLarge color} averageScore episodes duration format status seasonYear externalLinks{site url type notes language isDisabled}';
-/* AniList marks its responses "no-cache" and limits requests per minute, so results are reused for
-   15 minutes here, including after a reload. Older ones show while newer ones load, or when AniList cannot answer. */
-const FRESH = 15 * 60e3;
-const cache = new Map();
-const inflight = new Map(); // share identical requests instead of hitting AniList twice
-try { for (const [k, v] of JSON.parse(localStorage.getItem('tsugi-cache') || '[]')) cache.set(k, v); } catch { /* start empty */ }
-function keep(key, data) {
-  cache.delete(key);
-  cache.set(key, { at: Date.now(), data });
-  while (cache.size > 30) cache.delete(cache.keys().next().value);
-  // Saved when the phone is idle, so writing never interrupts scrolling.
-  clearTimeout(keep.timer);
-  keep.timer = setTimeout(() => (window.requestIdleCallback || setTimeout)(saveCache), 1500);
-}
-function saveCache() {
-  try { localStorage.setItem('tsugi-cache', JSON.stringify([...cache].slice(-14))); } catch { /* full or blocked: memory only */ }
-}
 
-/* Shows what is saved at once, whatever its age, then calls show again if AniList has something newer. */
-async function instant(query, variables, show) {
-  const hit = cache.get(query + JSON.stringify(variables));
-  if (hit) show(hit.data);
-  if (hit && Date.now() - hit.at < FRESH) return;
-  const data = await gql(query, variables);
-  if (!hit || JSON.stringify(data) !== JSON.stringify(hit.data)) show(data);
-}
-async function gql(query, variables) {
-  const key = query + JSON.stringify(variables), hit = cache.get(key);
-  if (hit && Date.now() - hit.at < FRESH) return hit.data;
-  // Several sections can ask for the same data at once; let them share one network request.
-  if (inflight.has(key)) {
-    try { return await inflight.get(key); }
-    catch (err) { if (hit) return hit.data; throw err; }
-  }
-  const pending = request(query, variables, key).finally(() => inflight.delete(key));
-  inflight.set(key, pending);
-  try { return await pending; }
-  catch (err) { if (hit) return hit.data; throw err; }
-}
-async function request(query, variables, key) {
-  let res;
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeout = setTimeout(() => controller?.abort(), 14000);
-  try {
-    res = await fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables }),
-      ...(controller ? { signal: controller.signal } : {}),
-    });
-  } catch (error) {
-    // A 429 can sometimes arrive without CORS headers and look like a network error too.
-    throw new Error(error?.name === 'AbortError'
-      ? 'AniList took too long to respond. Check your connection and try again.'
-      : 'Could not reach AniList. Check your connection, or wait a minute and try again.');
-  } finally { clearTimeout(timeout); }
-  if (res.status === 429) throw new Error('AniList allows a limited number of requests per minute. Wait a minute, then try again.');
-  if (res.status === 404) throw new Error('AniList has no anime with this ID.');
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.data || json.errors) throw new Error('AniList returned an error. Try again in a moment.');
-  keep(key, json.data);
-  return json.data;
-}
+/* AniList limits requests per minute, so identical requests share one in-flight call,
+   results are reused for 15 minutes (including after a reload), and a saved answer is
+   shown while a newer one loads or if AniList cannot answer at all. The cache is
+   hydrated lazily and written while the browser is idle (see core.js). */
+const store = createStore(window);
+const api = createApi({
+  fetchImpl: (url, init) => fetch(url, init),
+  storage: store,
+  endpoint: API,
+});
+const gql = (query, variables) => api.gql(query, variables);
+const instant = (query, variables, show) => api.instant(query, variables, show);
 
-function seasonAt(offset) {
-  const now = new Date();
-  const n = now.getFullYear() * 4 + Math.floor(now.getMonth() / 3) + offset;
-  return { season: ['WINTER', 'SPRING', 'SUMMER', 'FALL'][n % 4], year: Math.floor(n / 4) };
-}
+// Nothing queued is lost when the page goes away or the app is backgrounded.
+addEventListener('pagehide', () => api.flush());
+document.addEventListener('visibilitychange', () => { if (document.hidden) api.flush(); });
+
 const nowSeason = seasonAt(0), nextSeason = seasonAt(1);
 const TABS = {
   trending: { label: 'Trending', vars: { sort: ['TRENDING_DESC'] } },
@@ -100,32 +58,25 @@ const TABS = {
 
 /* ---------- Saved list ---------- */
 
-function cleanEntry(e) {
-  if (!e || !Number.isInteger(e.id) || typeof e.title !== 'string' || !Object.hasOwn(STATUSES, e.status)) return null;
-  const episodes = Number.isInteger(e.episodes) && e.episodes > 0 ? e.episodes : null;
-  const progress = Math.max(0, Math.min(Number.isInteger(e.progress) ? e.progress : 0, episodes ?? Infinity));
-  const score = Number.isInteger(e.score) && e.score >= 1 && e.score <= 10 ? e.score : 0;
-  return { id: e.id, title: e.title, cover: String(e.cover || ''), format: String(e.format || ''), episodes, duration: Number(e.duration) > 0 ? Number(e.duration) : 24, status: e.status, progress, score, updated: Number(e.updated) || 0 };
-}
 function readList() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(STORE) || '[]');
-    return new Map(arr.map(cleanEntry).filter(Boolean).map(e => [e.id, e]));
-  } catch { return new Map(); }
+  return parseList(store.get(STORE));
 }
 let list = readList();
 const preview = new Map(); // title and cover only, for the loading state
 const known = new Map(); // anime seen this session, so any card can be added
 
 function saveList() {
-  try { localStorage.setItem(STORE, JSON.stringify([...list.values()])); }
-  catch { toast('This browser is blocking storage, so changes will be lost on reload.'); }
+  if (!store.put(STORE, [...list.values()])) toast('This browser is blocking storage, so changes will be lost on reload.');
   refreshMarks();
 }
 function addToList(id, status = 'planned') {
   const m = known.get(id);
   if (!m) return;
-  list.set(id, { id, title: nameOf(m), cover: m.coverImage.large, format: m.format || '', episodes: m.episodes || null, duration: m.duration || 24, status: 'planned', progress: 0, score: 0, updated: Date.now() });
+  list.set(id, {
+    id, title: nameOf(m), cover: (m.coverImage && m.coverImage.large) || '',
+    format: m.format || '', episodes: m.episodes || null, duration: m.duration || 24,
+    status: 'planned', progress: 0, score: 0, updated: Date.now(),
+  });
   update(id, { status });
 }
 function update(id, change) {
@@ -150,14 +101,29 @@ function remove(id) {
   toast(`Removed ${e.title}`, () => { list.set(id, e); saveList(); });
 }
 
-let toastTimer, undo = null;
-function toast(text, onUndo = null) {
+/* ---------- Toasts ---------- */
+
+let toastTimer, undo = null, lastToast = { text: '', at: 0 };
+/* `dedupe` drops an identical message that is already on screen. The global error
+   handlers below therefore cannot stack a dozen copies of the same warning. */
+function toast(text, onUndo = null, { dedupe = false } = {}) {
+  const now = Date.now();
+  if (dedupe && text === lastToast.text && now - lastToast.at < 8000) return;
+  lastToast = { text, at: now };
   // A modal dialog hides everything outside it, so the toast moves inside while one is open.
-  (detail.open ? detail : document.body).append($('toast'));
+  (dialogOpen() ? detail : document.body).append($('toast'));
   undo = onUndo;
   $('toast').innerHTML = `<span>${esc(text)}</span>${onUndo ? '<button data-undo>Undo</button>' : ''}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').textContent = ''; undo = null; }, onUndo ? 6000 : 3500);
+}
+let errorAt = 0;
+// One calm message per burst of uncaught errors, never a wall of them.
+function reportError() {
+  const now = Date.now();
+  if (now - errorAt < 15000) return;
+  errorAt = now;
+  toast('Something went wrong. Reload the page if it looks stuck.', null, { dedupe: true });
 }
 
 /* ---------- Shared markup ---------- */
@@ -179,15 +145,17 @@ function card(m) {
   return `<article class="card"><a href="#/anime/${m.id}">
     <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.large)}" alt="" loading="lazy" decoding="async">${sources(m).length ? '<span class="plays">▶ Full episodes</span>' : ''}</div>
     <h3>${esc(nameOf(m))}</h3><p class="meta">${esc(metaLine(m))}</p></a>
-    <button class="add" data-add="${m.id}"></button></article>`;
+    <button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
 }
 function refreshMarks() {
   $('list-count').textContent = list.size ? `(${list.size})` : '';
   document.querySelectorAll('[data-add]').forEach(b => {
     const id = +b.dataset.add, e = list.get(id);
+    // `known` is only a session cache; never let a missing entry break every card.
+    const m = known.get(id) || preview.get(id);
     b.classList.toggle('on', !!e);
     b.textContent = e ? '✓' : '+';
-    b.setAttribute('aria-label', e ? `On your list: ${STATUSES[e.status]}. Open details` : `Add ${nameOf(known.get(id))} to your list`);
+    b.setAttribute('aria-label', e ? `On your list: ${STATUSES[e.status]}. Open details` : `Add ${nameOf(m)} to your list`);
   });
   if (view === 'list') renderList();
   document.querySelectorAll('.track[data-for]').forEach(box => keepFocus(box, () => { box.innerHTML = trackControls(+box.dataset.for); }));
@@ -196,9 +164,11 @@ function refreshMarks() {
 function keepFocus(root, render) {
   const a = document.activeElement;
   let sel = '';
-  if (root.contains(a)) for (const [k, v] of Object.entries(a.dataset)) sel += `[data-${k}="${v}"]`;
+  const escSel = v => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&'));
+  if (a && root.contains(a)) for (const [k, v] of Object.entries(a.dataset)) sel += `[data-${k}="${escSel(v)}"]`;
   render();
-  if (sel) root.querySelector(sel)?.focus();
+  if (!sel) return;
+  try { root.querySelector(sel)?.focus(); } catch { /* selector no longer valid: leaving focus alone is fine */ }
 }
 
 /* ---------- Browse ---------- */
@@ -206,12 +176,6 @@ function keepFocus(root, render) {
 let view = '', rendered = null, lastView = '#/', page = 1, runId = 0;
 let filters = { tab: 'trending', q: '', genre: '', format: '', year: '' };
 
-function browseHash(f) {
-  const p = new URLSearchParams();
-  if (f.tab !== 'trending') p.set('tab', f.tab);
-  for (const k of ['q', 'genre', 'format', 'year']) if (f[k]) p.set(k, f[k]);
-  return '#/browse' + (p.size ? '?' + p : '');
-}
 function setFilters(change, replace) {
   const hash = browseHash({ ...filters, ...change });
   if (replace) { history.replaceState(null, '', hash); route(); }
@@ -240,7 +204,8 @@ async function loadGrid(append) {
     if (!append) grid.innerHTML = '';
     // Rankings can shift between pages, which would repeat a title.
     const seen = new Set([...grid.querySelectorAll('[data-add]')].map(b => +b.dataset.add));
-    grid.insertAdjacentHTML('beforeend', Page.media.filter(m => !seen.has(m.id) && (filters.q || filters.tab !== 'free' || sources(m).length)).map(card).join(''));
+    const items = Page.media.filter(m => !seen.has(m.id) && (filters.q || filters.tab !== 'free' || sources(m).length));
+    grid.insertAdjacentHTML('beforeend', items.map(card).join(''));
     reveal(grid);
     more.hidden = !Page.pageInfo.hasNextPage;
     if (!grid.children.length) msg.innerHTML = '<div class="msg"><p>No anime matches this. Try a different spelling or fewer filters.</p><button class="btn" data-clear>Clear search and filters</button></div>';
@@ -300,31 +265,33 @@ function renderStats(all) {
   const eps = all.reduce((n, e) => n + e.progress, 0);
   const mins = all.reduce((n, e) => n + e.progress * e.duration, 0);
   const scored = all.filter(e => e.score);
-  const now = { Anime: all.length, Episodes: eps, Hours: Math.round(mins / 60), 'Average score': scored.length ? +(scored.reduce((n, e) => n + e.score, 0) / scored.length).toFixed(1) : 0 };
-  if (!scored.length) delete now['Average score'];
-  $('stats').innerHTML = `<dl>${Object.keys(now).map(k => `<div><dt>${k}</dt><dd data-stat="${k}">${now[k] || '0'}</dd></div>`).join('')}</dl>
+  // Named `totals`, not `now`: `now` is the player state in watch.js.
+  const totals = { Anime: all.length, Episodes: eps, Hours: Math.round(mins / 60), 'Average score': scored.length ? +(scored.reduce((n, e) => n + e.score, 0) / scored.length).toFixed(1) : 0 };
+  if (!scored.length) delete totals['Average score'];
+  $('stats').innerHTML = `<dl>${Object.keys(totals).map(k => `<div><dt>${k}</dt><dd data-stat="${k}">${totals[k] || '0'}</dd></div>`).join('')}</dl>
     <div class="bar" aria-hidden="true">${Object.keys(STATUSES).map(k => `<i class="s-${k}" style="flex-grow:${all.filter(e => e.status === k).length}"></i>`).join('')}</div>`;
-  $('stats').querySelectorAll('[data-stat]').forEach(el => countUp(el, shown[el.dataset.stat] || 0, now[el.dataset.stat]));
-  shown = now;
+  $('stats').querySelectorAll('[data-stat]').forEach(el => countUp(el, shown[el.dataset.stat] || 0, totals[el.dataset.stat]));
+  shown = totals;
 }
 
+/* Exports a versioned document. Older Tsugi versions wrote a bare array; both are
+   accepted on import, so nobody loses a list (see README: Saved data). */
 function exportList() {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify([...list.values()], null, 2)], { type: 'application/json' }));
-  a.download = 'anime-list.json';
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(listDocument(list.values()), null, 2)], { type: 'application/json' }));
+  a.download = 'tsugi-list.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 async function importList(file) {
   try {
-    const data = JSON.parse(await file.text());
-    if (!Array.isArray(data)) throw 0;
-    const good = data.map(cleanEntry).filter(Boolean);
-    if (data.length && !good.length) throw 0;
-    good.forEach(e => list.set(e.id, e));
+    const { items, legacy } = parseListDocument(await file.text());
+    items.forEach(e => list.set(e.id, e));
     saveList();
-    toast(`Imported ${good.length} anime`);
-  } catch { toast('That file is not a list exported from Tsugi.'); }
+    toast(`Imported ${items.length} anime${legacy ? ' from an older export' : ''}`);
+  } catch {
+    toast('That file is not a list exported from Tsugi.');
+  }
 }
 
 /* ---------- Details ---------- */
@@ -337,12 +304,26 @@ function trackControls(id) {
   if (!e) return `<button class="btn" data-detail-add="planned" data-id="${id}">Plan to watch</button><button class="btn quiet" data-detail-add="watching" data-id="${id}">Watching</button><button class="btn quiet" data-detail-add="completed" data-id="${id}">Completed</button>`;
   return `${statusSelect(e)}${progress(e)}${scoreSelect(e)}<button class="btn quiet" data-del="${id}">Remove</button>`;
 }
-// AniList descriptions contain HTML. Only the text is kept; a parsed document never runs scripts.
-function plainText(html) {
-  const doc = new DOMParser().parseFromString((html || '').replace(/\r?\n/g, ' ').replace(/<br\s*\/?>/gi, '\n'), 'text/html');
-  return doc.body.textContent.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-}
 const CLOSE = '<button class="icon close" data-close aria-label="Close">×</button>';
+
+/* <dialog>.showModal() is the baseline (Safari 15.4+). Older engines have no
+   HTMLDialogElement at all - not even an `open` property - so "is the panel open?" is
+   answered from the attribute, and an equivalent fixed panel is shown instead. */
+const dialogOpen = () => detail.hasAttribute('open');
+function openDialog() {
+  if (dialogOpen()) return;
+  if (typeof detail.showModal === 'function') { detail.showModal(); return; }
+  detail.setAttribute('open', '');
+  detail.setAttribute('aria-modal', 'true');
+  detail.classList.add('dialog-fallback');
+}
+function closeDialog() {
+  if (!dialogOpen()) return;
+  detail.classList.remove('dialog-fallback');
+  detail.removeAttribute('aria-modal');
+  if (typeof detail.close === 'function') detail.close();
+  else detail.removeAttribute('open');
+}
 
 async function openDetail(id) {
   const run = ++detailRun;
@@ -351,7 +332,7 @@ async function openDetail(id) {
   detail.innerHTML = seen ? `${CLOSE}<div class="banner" style="--c:${color(seen.coverImage.color)}"></div><div class="d-body"><div><img class="d-cover" src="${safeUrl(seen.coverImage.large)}" alt=""></div>
     <div class="d-main"><h2 id="d-title">${esc(nameOf(seen))}</h2><p class="native">Loading…</p></div></div>`
     : `${CLOSE}<div class="banner"></div><div class="msg"><p id="d-title">Loading…</p></div>`;
-  if (!detail.open) detail.showModal();
+  openDialog();
   detail.scrollTop = 0;
   try {
     const { Media: m } = await gql(`query($id:Int){Media(id:$id,type:ANIME,isAdult:false){${CARD} bannerImage description(asHtml:false) season source genres synonyms siteUrl
@@ -359,14 +340,16 @@ async function openDetail(id) {
       relations{edges{relationType node{id type isAdult title{romaji english native} coverImage{large}}}}
       characters(perPage:8,sort:[ROLE,RELEVANCE]){edges{role node{name{full} image{medium}} voiceActors(language:JAPANESE){name{full}}}}
       recommendations(perPage:8,sort:RATING_DESC){nodes{mediaRecommendation{id type isAdult title{romaji english native} coverImage{large}}}}}}`, { id });
-    if (run !== detailRun || !detail.open) return;
+    if (run !== detailRun || !dialogOpen()) return;
     detailMedia = m;
     known.set(m.id, m);
+    document.title = `${nameOf(m)} · Tsugi`;
     const next = m.nextAiringEpisode;
+    const watchSources = sources(m), watchServices = services(m);
     const facts = {
       'Next episode': next && `Episode ${next.episode}, ${new Date(next.airingAt * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`,
       'Average score': m.averageScore && `${m.averageScore}%`,
-      Watch: sources(m).length ? `Plays here from ${sources(m)[0].name}` : services(m).length ? `On ${services(m)[0].site}${services(m).length > 1 ? ` and ${services(m).length - 1} more` : ''}` : 'No official stream listed',
+      Watch: watchSources.length ? `Plays here from ${watchSources[0].name}` : watchServices.length ? `On ${watchServices[0].site}${watchServices.length > 1 ? ` and ${watchServices.length - 1} more` : ''}` : 'No official stream listed',
       Format: FORMATS[m.format],
       Episodes: m.episodes,
       Length: m.duration && `${m.duration} min`,
@@ -379,15 +362,14 @@ async function openDetail(id) {
     const recs = m.recommendations.nodes.map(n => n.mediaRecommendation).filter(r => r && r.type === 'ANIME' && !r.isAdult).slice(0, 5);
     const video = m.trailer?.site === 'youtube' && /^[\w-]+$/.test(m.trailer.id) ? m.trailer.id : '';
     const related = m.relations.edges.filter(e => e.node.type === 'ANIME' && !e.node.isAdult && ['PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY', 'SPIN_OFF', 'ALTERNATIVE'].includes(e.relationType)).slice(0, 10);
-    const canWatch = sources(m).length || services(m).length || m.streamingEpisodes.length;
+    const canWatch = watchSources.length || watchServices.length || m.streamingEpisodes.length;
     const mini = (r, label) => `<a href="#/anime/${r.id}"><img src="${safeUrl(r.coverImage.large)}" alt="" loading="lazy">${label ? `<small>${label}</small>` : ''}${esc(nameOf(r))}</a>`;
     related.concat(recs.map(node => ({ node }))).forEach(e => { if (!known.has(e.node.id)) preview.set(e.node.id, e.node); });
-    const banner = safeUrl(m.bannerImage);
-    detail.innerHTML = `${CLOSE}<div class="banner" style="--c:${color(m.coverImage.color)};${banner ? `background-image:url('${banner}')` : ''}"></div>
+    detail.innerHTML = `${CLOSE}<div class="banner" style="--c:${color(m.coverImage.color)}"></div>
       <div class="d-body"><div><img class="d-cover" src="${safeUrl(m.coverImage.large)}" alt="">
         <dl class="facts">${Object.entries(facts).filter(f => f[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
       <div class="d-main"><h2 id="d-title">${esc(nameOf(m))}</h2><p class="native" lang="ja">${esc(m.title.native)}</p>
-        <div class="d-links">${canWatch ? `<a class="btn go" href="#/watch/${m.id}">▶ ${sources(m).length ? 'Watch now' : 'Where to watch'}</a>` : ''}${video ? `<button class="btn quiet" data-trailer="${video}">Play trailer</button>` : ''}<button class="btn quiet" data-share="${m.id}">Share</button></div>
+        <div class="d-links">${canWatch ? `<a class="btn go" href="#/watch/${m.id}">▶ ${watchSources.length ? 'Watch now' : 'Where to watch'}</a>` : ''}${video ? `<button class="btn quiet" data-trailer="${video}">Play trailer</button>` : ''}<button class="btn quiet" data-share="${m.id}">Share</button></div>
         <div class="track" data-for="${m.id}">${trackControls(m.id)}</div>
         <p class="desc">${esc(plainText(m.description) || 'No description yet.')}</p>
         <p class="chips">${m.genres.map(g => `<a href="#/browse?genre=${encodeURIComponent(g)}">${esc(g)}</a>`).join('')}</p>
@@ -396,6 +378,10 @@ async function openDetail(id) {
         ${recs.length ? `<h3>If you like this</h3><div class="recs">${recs.map(r => mini(r)).join('')}</div>` : ''}
         <p class="more-info"><a href="${safeUrl(m.siteUrl)}" target="_blank" rel="noopener">More on AniList</a></p>
       </div></div>`;
+    // The banner is set through the CSSOM with a strictly validated https URL, never by
+    // pasting a remote string into a style attribute (see README: security notes).
+    const art = safeCssUrl(m.bannerImage);
+    if (art) detail.querySelector('.banner').style.backgroundImage = art;
     detail.querySelector('[data-close]').focus();
   } catch (err) {
     if (run !== detailRun) return;
@@ -403,4 +389,3 @@ async function openDetail(id) {
   }
 }
 const closeDetail = () => { if (location.hash === lastView) route(); else location.hash = lastView; };
-

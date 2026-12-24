@@ -3,28 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://graphql.anilist.co https://www.youtube.com https://ani.pm; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- Keep this policy and the one in vercel.json identical; tests/csp.test.js fails if they drift.
+     Directives are explained in README.md ("Content Security Policy"). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#07091a">
 <meta name="color-scheme" content="dark light">
 <title>Tsugi · Watch and track anime</title>
-<meta name="description" content="Watch anime from official channels, see what airs next in your timezone, and keep track of every episode.">
+<meta name="description" content="Discover anime, watch available episodes from official and embedded sources, see what airs next in your timezone, and keep track of every episode.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tsugi">
+<meta property="og:title" content="Tsugi · Watch and track anime">
+<meta property="og:description" content="Discover anime, see what airs next in your timezone, and keep track of every episode.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Tsugi · Watch and track anime">
+<meta name="twitter:description" content="Discover anime, see what airs next in your timezone, and keep track of every episode.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="theme.js?v=622f71e8dc"></script>
+<script src="theme.js?v=20261224c"></script>
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://ani.pm" crossorigin>
 <link rel="preload" href="fonts/dela-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261224b">
-<link rel="stylesheet" href="polish.css?v=20261224b">
-<script defer src="app.js?v=20261224b"></script>
-<script defer src="fx.js?v=20261224b"></script>
-<script defer src="home.js?v=20261224b"></script>
-<script defer src="watch.js?v=20261224b"></script>
-<script defer src="search.js?v=20261224b"></script>
-<script defer src="pages.js?v=20261224b"></script>
-<script defer src="main.js?v=20261224b"></script>
+<link rel="stylesheet" href="style.css?v=20261224c">
+<link rel="stylesheet" href="polish.css?v=20261224c">
+<script defer src="core.js?v=20261224c"></script>
+<script defer src="app.js?v=20261224c"></script>
+<script defer src="fx.js?v=20261224c"></script>
+<script defer src="home.js?v=20261224c"></script>
+<script defer src="watch.js?v=20261224c"></script>
+<script defer src="search.js?v=20261224c"></script>
+<script defer src="pages.js?v=20261224c"></script>
+<script defer src="main.js?v=20261224c"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -48,8 +58,8 @@
     <a href="#/list" data-nav="list">My list <span id="list-count"></span></a>
   </nav>
   <div class="tools">
-    <button class="tool" id="surprise">Surprise me</button>
-    <button class="tool" id="theme"></button>
+    <button class="tool" id="surprise" type="button">Surprise me</button>
+    <button class="tool" id="theme" type="button" aria-label="Switch colour theme">Theme</button>
   </div>
 </header>
 
@@ -79,7 +89,7 @@
       </div>
     </div>
     <p id="free-note" class="note" hidden>This section lists anime with official YouTube streaming links. YouTube controls availability by country and channel settings.</p>
-    <h2 id="result-title" class="result-title" hidden></h2>
+    <h2 id="result-title" class="result-title" hidden>Search results</h2>
     <div class="grid" id="grid"></div>
     <div id="grid-msg" role="status"></div>
     <button class="btn more" id="more" hidden>Load more</button>
@@ -162,7 +172,7 @@
 </footer>
 
 <dialog id="detail" aria-labelledby="d-title"></dialog>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <noscript>This site needs JavaScript to load anime.</noscript>
 </body>
 </html>

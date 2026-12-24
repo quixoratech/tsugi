@@ -1,0 +1,15 @@
+# Dependencies (ESLint and the optional Playwright browser tests use them; the site itself has none)
+node_modules/
+
+# Test and tool output
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

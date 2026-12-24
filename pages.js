@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- Home rows ---------- */
+/* ---------- Home rows, latest episodes, genres and the text pages ---------- */
 
 const ROWS = [
   ['free', 'Watch for Free on YouTube', '#/browse?tab=free', 'licensedById_in:[13],sort:POPULARITY_DESC', 14],
@@ -13,6 +13,7 @@ const ROWS = [
 const rail = html => `<div class="rail">${html}</div>`;
 const rowHead = r => `<div class="rail-head"><h2>${r[1]}</h2><a href="${r[2]}" aria-label="See all: ${r[1]}">See all</a></div>`;
 let rowsLeft = null;
+
 function loadRows() {
   const box = $('rows-home');
   box.innerHTML = ROWS.map(r => `<section data-row="${r[0]}">${rowHead(r)}${rail('<div class="card skel"><div class="cover"></div></div>'.repeat(6))}</section>`).join('');
@@ -31,13 +32,24 @@ function loadRows() {
     fillRows(ROWS.slice(2));
   }
 }
+
+/* Rows are requested three at a time. Small documents stay well inside AniList's query
+   complexity limit, and one group failing no longer empties every other row. */
 async function fillRows(rows) {
-  const box = $('rows-home'), at = r => box.querySelector(`[data-row="${r[0]}"]`);
+  const box = $('rows-home');
+  const at = r => box.querySelector(`[data-row="${r[0]}"]`);
+  await Promise.all(chunk(rows, 3).map(group => fillRowGroup(group, box, at)));
+}
+
+async function fillRowGroup(rows, box, at) {
   try {
-    // One request fills several rows.
+    // One request fills up to three rows.
     await instant(`query{${rows.map(r => `${r[0]}:Page(perPage:${r[4] || 12}){media(type:ANIME,isAdult:false,${r[3]}){${CARD}}}`).join(' ')}}`, {}, data => {
       for (const r of rows) {
-        const items = data[r[0]].media.filter(m => r[0] !== 'free' || sources(m).length), el = at(r);
+        const list = data?.[r[0]]?.media;
+        if (!Array.isArray(list)) continue;
+        const items = list.filter(m => r[0] !== 'free' || sources(m).length);
+        const el = at(r);
         if (!el) continue;
         el.hidden = !items.length;
         el.innerHTML = rowHead(r) + rail(items.map(card).join(''));
@@ -47,18 +59,16 @@ async function fillRows(rows) {
     });
   } catch (err) {
     if (rows.some(r => at(r)?.querySelector('.card:not(.skel)'))) return; // saved rows are already showing
-    rows.slice(1).forEach(r => { if (at(r)) at(r).hidden = true; });
-    if (at(rows[0])) at(rows[0]).innerHTML = `${rowHead(rows[0])}<p>${esc(err.message)}</p><p><button class="btn" data-retry="rows">Try again</button></p>`;
+    rows.slice(1).forEach(r => { const el = at(r); if (el) el.hidden = true; });
+    const first = at(rows[0]);
+    if (first) first.innerHTML = `${rowHead(rows[0])}<p>${esc(err.message)}</p><p><button class="btn" data-retry="rows">Try again</button></p>`;
   }
 }
 
 /* ---------- Latest episodes ---------- */
 
 let latestPage = 0, latestBefore = 0, latestRun = 0;
-function ago(at) {
-  const m = Math.max(1, Math.round((Date.now() - at) / 60e3));
-  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
-}
+
 async function loadLatest(append) {
   const run = ++latestRun, box = $('latest-list'), more = $('latest-more'), msg = $('latest-msg');
   // The end time is fixed on the first page so later pages do not shift.
@@ -74,7 +84,7 @@ async function loadLatest(append) {
       const m = s.media;
       known.set(m.id, m);
       return `<article class="slot"><time datetime="${new Date(s.airingAt * 1000).toISOString()}">${ago(s.airingAt * 1000)}</time><a href="#/anime/${m.id}" tabindex="-1" aria-hidden="true"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"></a>
-        <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${sources(m).length ? ', official channel available' : ''}</p></div><button class="add" data-add="${m.id}"></button></article>`;
+        <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${sources(m).length ? ', official channel available' : ''}</p></div><button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
     }).join(''));
     if (!box.children.length) msg.innerHTML = '<div class="msg"><p>No episodes have aired recently.</p></div>';
     more.hidden = !Page.pageInfo.hasNextPage;
@@ -87,21 +97,37 @@ async function loadLatest(append) {
 
 /* ---------- Genres ---------- */
 
+/* Artwork for the genre tiles is requested six at a time, straight into the tiles that
+   are already on screen. A failure only costs the pictures; the links always work. */
 async function loadGenres() {
   const box = $('genre-list');
-  const tile = (g, m) => `<a class="genre" href="#/browse?genre=${encodeURIComponent(g)}">${m && safeUrl(m.bannerImage) ? `<img src="${safeUrl(m.bannerImage)}" alt="" loading="lazy">` : ''}<b>${g}</b></a>`;
-  box.innerHTML = GENRES.map(g => tile(g)).join('');
+  const tile = (g, i) => `<a class="genre" data-g="${i}" href="#/browse?genre=${encodeURIComponent(g)}"><b>${g}</b></a>`;
+  box.innerHTML = GENRES.map(tile).join('');
   reveal(box);
-  try {
-    const data = await gql(`query{${GENRES.map((g, i) => `g${i}:Page(perPage:6){media(type:ANIME,isAdult:false,genre:"${g}",sort:POPULARITY_DESC){id bannerImage}}`).join(' ')}}`, {});
-    const used = new Set();
-    box.innerHTML = GENRES.map((g, i) => {
-      const m = data[`g${i}`].media.find(x => x.bannerImage && !used.has(x.id));
-      if (m) used.add(m.id);
-      return tile(g, m);
-    }).join('');
-    reveal(box);
-  } catch { /* the links work without artwork */ }
+  const used = new Set();
+  const groups = chunk(GENRES.map((g, i) => ({ g, i })), 6);
+  let failed = 0;
+  for (const group of groups) {
+    try {
+      const data = await gql(`query{${group.map(({ g, i }) => `g${i}:Page(perPage:6){media(type:ANIME,isAdult:false,genre:"${g}",sort:POPULARITY_DESC){id bannerImage}}`).join(' ')}}`, {});
+      for (const { i } of group) {
+        const m = (data?.[`g${i}`]?.media || []).find(x => x.bannerImage && !used.has(x.id));
+        if (!m) continue;
+        used.add(m.id);
+        const el = box.querySelector(`[data-g="${i}"]`);
+        if (!el || !/^https:\/\//.test(m.bannerImage)) continue;
+        const img = document.createElement('img');
+        img.src = m.bannerImage;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        el.prepend(img);
+      }
+    } catch { failed++; }
+  }
+  if (failed && failed === groups.length && !$('genre-art-msg')) {
+    box.insertAdjacentHTML('afterend', '<p class="meta" id="genre-art-msg">Genre artwork could not be loaded right now. The links above still work.</p>');
+  }
 }
 
 /* ---------- Text pages ---------- */
@@ -114,7 +140,7 @@ const TEXT = {
     <h3>Why some episodes do not play</h3>
     <p>Episode availability and playback depend on independent third-party sources, their regional restrictions, and their own terms. A title in the catalogue does not guarantee that every episode or audio version is available.</p>
     <h3>Credits</h3>
-    <p>Titles, descriptions, artwork and air times come from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. They belong to their respective owners.</p>`,
+    <p>Titles, descriptions, artwork and air times come from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. They belong to their respective owners. Typefaces are Dela Gothic One and Zen Kaku Gothic New, used under the SIL Open Font License (see <code>fonts/</code>).</p>`,
   privacy: `<h2>Privacy</h2>
     <p>Tsugi has no accounts, no analytics and no server of its own.</p>
     <h3>Kept in this browser</h3>
@@ -133,4 +159,7 @@ const TEXT = {
     <h3>Age</h3>
     <p>Titles AniList marks as adult are left out. Other titles can still include mature themes.</p>`,
 };
-const showText = name => { $('text').innerHTML = TEXT[name] || '<h2>Page not found</h2><p>This address does not match any page.</p><p><a class="btn" href="#/">Go to the home page</a></p>'; };
+const showText = name => {
+  $('text').innerHTML = TEXT[name] || '<h2>Page not found</h2><p>This address does not match any page.</p><p><a class="btn" href="#/">Go to the home page</a></p>';
+  document.title = TEXT[name] ? `${name[0].toUpperCase()}${name.slice(1)} · Tsugi` : 'Page not found · Tsugi';
+};

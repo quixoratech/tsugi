@@ -1,0 +1,4 @@
+# Tsugi is a single-page site: every view lives under "#/" on the home page, so there
+# is one public URL. Add a sitemap.xml with the real domain if you split the routes.
+User-agent: *
+Allow: /

@@ -3,11 +3,8 @@
 
 const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-// Low-memory and data-saver devices keep the visual polish but skip expensive decorative effects.
-const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-if (connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) {
-  document.documentElement.classList.add('lite');
-}
+/* `lite` is decided once, by theme.js in <head>, before the page paints: low-memory and
+   data-saver devices keep the visual polish but skip expensive decorative effects. */
 
 // Older Android WebViews may not implement IntersectionObserver. Fall back to immediate visibility.
 const makeObserver = (callback, options) => 'IntersectionObserver' in window
@@ -127,7 +124,7 @@ function celebrate(title) {
   if (calm.matches) return;
   const box = document.createElement('div');
   box.className = 'confetti';
-  (detail.open ? detail : document.body).append(box);
+  (dialogOpen() ? detail : document.body).append(box);
   const colors = ['#ff5a44', '#ffd23f', '#7c94ff', '#f4f5fb', '#3fd0a4'];
   const pieces = document.documentElement.classList.contains('lite') ? 28 : 70;
   for (let i = 0; i < pieces; i++) {
@@ -153,7 +150,7 @@ document.addEventListener('click', ev => {
 function morph(change) {
   if (!document.startViewTransition || calm.matches || document.hidden) return change();
   const opening = location.hash.startsWith('#/anime/');
-  const oldId = detail.open && detailMedia?.id;
+  const oldId = dialogOpen() && detailMedia?.id;
   const from = opening ? pressed : detail.querySelector('.d-cover');
   if (from?.isConnected) from.style.viewTransitionName = 'poster';
   let to;

@@ -1,8 +1,14 @@
 'use strict';
-/* ---------- Search suggestions ---------- */
+/* ---------- Search box and suggestions ----------
+
+   AniList allows a limited number of requests per minute, so typing is debounced, a
+   short query is not sent at all, and a query that merely extends one whose results we
+   already hold in full is filtered locally instead of hitting the API again. */
 
 const HINTS = 6;
+const HINT_DELAY = 500;
 let typing = 0, hintRun = 0, hintAt = -1;
+let lastHints = { q: '', items: [], complete: false };
 
 function closeHints() {
   clearTimeout(typing);
@@ -19,20 +25,39 @@ function openHints(html) {
   $('q').setAttribute('aria-expanded', 'true');
 }
 const seeAll = q => `<a role="option" id="hint-all" class="hint-all" tabindex="-1" href="${esc(browseHash({ tab: 'trending', q }))}">See all results for “${esc(q)}”</a>`;
+const hintRow = m => `<a role="option" id="hint-${m.id}" tabindex="-1" href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt=""><span><b>${esc(nameOf(m))}</b><small>${esc(metaLine(m))}</small></span></a>`;
+
+function paintHints(items, q) {
+  items.forEach(m => known.set(m.id, m));
+  openHints(items.map(hintRow).join('') + (items.length ? seeAll(q) : '<p>No anime matches. Try another spelling.</p>'));
+}
+
+// Suggestions the box can filter on its own: an earlier list that was already complete.
+function localHints(q) {
+  if (!lastHints.complete || !lastHints.q || !q.startsWith(lastHints.q)) return null;
+  const needle = q.toLowerCase();
+  return lastHints.items.filter(m => nameOf(m).toLowerCase().includes(needle));
+}
 
 async function suggest() {
   const q = $('q').value.trim(), run = ++hintRun;
   if (q.length < 2) return closeHints();
+  const local = localHints(q);
+  if (local) return paintHints(local, q);
   try {
     const { Page } = await gql(`query($q:String){Page(perPage:${HINTS}){media(type:ANIME,isAdult:false,search:$q,sort:SEARCH_MATCH){${CARD}}}}`, { q });
     if (run !== hintRun || document.activeElement !== $('q')) return;
-    Page.media.forEach(m => known.set(m.id, m));
-    openHints(Page.media.map(m => `<a role="option" id="hint-${m.id}" tabindex="-1" href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt=""><span><b>${esc(nameOf(m))}</b><small>${esc(metaLine(m))}</small></span></a>`).join('')
-      + (Page.media.length ? seeAll(q) : '<p>No anime matches. Try another spelling.</p>'));
+    const items = Page.media;
+    lastHints = { q, items, complete: items.length < HINTS };
+    paintHints(items, q);
   } catch (err) {
-    if (run === hintRun) openHints(`<p>${esc(err.message)}</p>`);
+    if (run !== hintRun) return;
+    // A rate limit is not worth a red panel over the search box: pressing Enter still works.
+    if (/limited number of requests/i.test(err.message)) return closeHints();
+    openHints(`<p>${esc(err.message)}</p>`);
   }
 }
+
 function runSearch() {
   const q = $('q').value.trim();
   closeHints();
@@ -47,7 +72,7 @@ $('q').addEventListener('input', () => {
     if (view === 'browse' && filters.q) runSearch(); // the box was cleared
     return;
   }
-  typing = setTimeout(suggest, 350);
+  typing = setTimeout(suggest, HINT_DELAY);
 });
 $('q').addEventListener('keydown', ev => {
   const items = $('hints').hidden ? [] : [...$('hints').querySelectorAll('[role=option]')];
