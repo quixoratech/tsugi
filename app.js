@@ -93,12 +93,22 @@ function update(id, change) {
   saveList();
   if (e.status === 'completed' && was !== 'completed') celebrate(e.title);
 }
+/* Removal is the one place where waiting for an animation is worth it: the row folds
+   away, then the list re-renders underneath it. Reduced motion removes it at once. */
+const REMOVE_MS = () => (calm.matches ? 0 : 200);
 function remove(id) {
   const e = list.get(id);
   if (!e) return;
-  list.delete(id);
-  saveList();
-  toast(`Removed ${e.title}`, () => { list.set(id, e); saveList(); });
+  const row = document.querySelector(`.row [data-del="${id}"]`)?.closest('.row');
+  if (row?.classList.contains('leaving')) return;
+  const finish = () => {
+    list.delete(id);
+    saveList();
+    toast(`Removed ${e.title}`, () => { list.set(id, e); saveList(); });
+  };
+  if (!row) return finish();
+  row.classList.add('leaving');
+  setTimeout(finish, REMOVE_MS());
 }
 
 /* ---------- Toasts ---------- */

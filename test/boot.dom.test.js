@@ -344,7 +344,7 @@ test('the app boots and its main flows work without a browser engine', { skip: !
     const del = document.querySelector('#rows [data-del]');
     assert.ok(del, 'the saved title is still listed');
     fire(del, 'click');
-    await wait(120);
+    await wait(400);
     const empty = document.querySelector('#rows .empty');
     assert.ok(empty, 'an empty list gets an explained state');
     assert.match(empty.textContent, /Your list is empty/);

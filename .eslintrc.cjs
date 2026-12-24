@@ -36,6 +36,7 @@ module.exports = {
     'NOTE': 'readonly',
     'PER_PAGE': 'readonly',
     'PRESSABLE': 'readonly',
+    'REMOVE_MS': 'readonly',
     'RETRY': 'readonly',
     'REVEAL_ITEMS': 'readonly',
     'ROWS': 'readonly',

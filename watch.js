@@ -772,10 +772,17 @@ function clearHistory() {
 function dropHistory(id) {
   const e = past[id];
   if (!e) return;
-  delete past[id];
-  savePast(true);
-  renderHistory();
-  toast(`Removed ${e.title}`, () => { past[id] = e; savePast(true); if (view === 'history') renderHistory(); });
+  const row = document.querySelector(`.past [data-drop="${id}"]`)?.closest('.past');
+  if (row?.classList.contains('leaving')) return;
+  const finish = () => {
+    delete past[id];
+    savePast(true);
+    renderHistory();
+    toast(`Removed ${e.title}`, () => { past[id] = e; savePast(true); if (view === 'history') renderHistory(); });
+  };
+  if (!row) return finish();
+  row.classList.add('leaving');
+  setTimeout(finish, calm.matches ? 0 : 200);
 }
 function renderHistory() {
   const items = historyItems(past);

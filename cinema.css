@@ -652,6 +652,15 @@ a.tool { display: inline-flex; align-items: center; text-decoration: none; }
 .bar i { transition: flex-grow var(--ui-d4) var(--ui-ease); }
 
 
+/* A removed row folds away instead of blinking out; the state changes once it is gone. */
+.row.leaving, .past.leaving {
+  animation: ui-leave var(--ui-d3) var(--ui-ease) forwards;
+  pointer-events: none;
+}
+@keyframes ui-leave {
+  to { opacity: 0; transform: translateX(-8px) scale(.985); }
+}
+
 /* ---------------------------------------------------------------------------
    10. Details panel
    --------------------------------------------------------------------------- */
@@ -1032,8 +1041,9 @@ html[data-motion=minimal] { scroll-behavior: auto; }
   :root { --ui-press: .975; }
   .cover { border-radius: 12px; }
   .card h3 { margin-top: 9px; }
-  .add { width: 40px; height: 40px; font-size: 20px; }
-  .quick { width: 34px; height: 34px; font-size: 12px; opacity: 1; }
+  /* Comfortable thumb targets: 44px, positioned inside the poster's corner. */
+  .add { width: 44px; height: 44px; font-size: 20px; }
+  .quick { width: 44px; height: 44px; font-size: 13px; opacity: 1; }
   .cover { box-shadow: var(--ui-shadow-1); }
   dialog {
     border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
