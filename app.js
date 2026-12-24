@@ -93,12 +93,22 @@ function update(id, change) {
   saveList();
   if (e.status === 'completed' && was !== 'completed') celebrate(e.title);
 }
+/* Removal is the one place where waiting for an animation is worth it: the row folds
+   away, then the list re-renders underneath it. Reduced motion removes it at once. */
+const REMOVE_MS = () => (calm.matches ? 0 : 200);
 function remove(id) {
   const e = list.get(id);
   if (!e) return;
-  list.delete(id);
-  saveList();
-  toast(`Removed ${e.title}`, () => { list.set(id, e); saveList(); });
+  const row = document.querySelector(`.row [data-del="${id}"]`)?.closest('.row');
+  if (row?.classList.contains('leaving')) return;
+  const finish = () => {
+    list.delete(id);
+    saveList();
+    toast(`Removed ${e.title}`, () => { list.set(id, e); saveList(); });
+  };
+  if (!row) return finish();
+  row.classList.add('leaving');
+  setTimeout(finish, REMOVE_MS());
 }
 
 /* ---------- Toasts ---------- */
@@ -131,10 +141,15 @@ function reportError() {
 const options = (obj, selected) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(selected) === k ? ' selected' : ''}>${v}</option>`).join('');
 const statusSelect = e => `<select data-status="${e.id}" aria-label="Status for ${esc(e.title)}">${options(STATUSES, e.status)}</select>`;
 const scoreSelect = e => `<select data-score="${e.id}" aria-label="Your score for ${esc(e.title)}"><option value="0">Score</option>${Array.from({ length: 10 }, (_, i) => 10 - i).map(n => `<option value="${n}"${e.score === n ? ' selected' : ''}>${n}/10</option>`).join('')}</select>`;
-const progress = e => `<div class="prog">
+const progress = e => {
+  // The meter is the same number as the counter, so it is decorative for assistive tech.
+  const pct = e.episodes ? Math.min(100, (e.progress / e.episodes) * 100) : (e.progress ? 100 : 0);
+  return `<div class="prog">
   <button class="icon" data-step="-1" data-id="${e.id}" aria-label="One episode less" ${e.progress === 0 ? 'disabled' : ''}>−</button>
   <span>${e.progress} / ${e.episodes ?? '?'}</span>
-  <button class="icon" data-step="1" data-id="${e.id}" aria-label="One episode more" ${e.progress === e.episodes ? 'disabled' : ''}>+</button></div>`;
+  <button class="icon" data-step="1" data-id="${e.id}" aria-label="One episode more" ${e.progress === e.episodes ? 'disabled' : ''}>+</button>
+  <span class="pmeter" aria-hidden="true"><i style="--p:${pct.toFixed(1)}%"></i></span></div>`;
+};
 
 function metaLine(m) {
   const bits = [FORMATS[m.format], m.seasonYear, m.episodes > 1 && `${m.episodes} eps`, m.averageScore && `${m.averageScore}%`];
@@ -142,9 +157,12 @@ function metaLine(m) {
 }
 function card(m) {
   known.set(m.id, m);
+  const watchable = sources(m).length;
+  // Quick actions: the poster opens details, ▶ starts watching, + saves it.
   return `<article class="card"><a href="#/anime/${m.id}">
-    <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.large)}" alt="" loading="lazy" decoding="async">${sources(m).length ? '<span class="plays">▶ Full episodes</span>' : ''}</div>
+    <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.large)}" alt="" loading="lazy" decoding="async">${watchable ? '<span class="plays">▶ Full episodes</span>' : ''}${m.averageScore ? `<span class="score" aria-hidden="true">${m.averageScore}%</span>` : ''}</div>
     <h3>${esc(nameOf(m))}</h3><p class="meta">${esc(metaLine(m))}</p></a>
+    ${watchable ? `<a class="quick" href="#/watch/${m.id}" aria-label="Start watching ${esc(nameOf(m))}"><span aria-hidden="true">▶</span></a>` : ''}
     <button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
 }
 function refreshMarks() {
@@ -208,7 +226,12 @@ async function loadGrid(append) {
     grid.insertAdjacentHTML('beforeend', items.map(card).join(''));
     reveal(grid);
     more.hidden = !Page.pageInfo.hasNextPage;
-    if (!grid.children.length) msg.innerHTML = '<div class="msg"><p>No anime matches this. Try a different spelling or fewer filters.</p><button class="btn" data-clear>Clear search and filters</button></div>';
+    if (!grid.children.length) msg.innerHTML = emptyState({
+      glyph: '⌕',
+      title: 'No anime matches',
+      text: 'Try a different spelling, or clear a filter or two.',
+      actions: [{ label: 'Clear search and filters', act: 'clear' }, { label: 'Back to trending', href: '#/browse' }],
+    });
     refreshMarks();
   } catch (err) {
     if (run !== runId) return;
@@ -253,8 +276,14 @@ function renderList() {
       <div><a class="name" href="#/anime/${e.id}">${esc(e.title)}</a><p class="meta">${esc(FORMATS[e.format] || '')}</p></div>
       ${progress(e)}<div class="r-status">${statusSelect(e)}</div><div class="r-score">${scoreSelect(e)}</div>
       <button class="icon r-del" data-del="${e.id}" aria-label="Remove ${esc(e.title)}">×</button></article>`).join('')
-      || (all.length ? `<div class="msg"><p>Nothing under “${STATUSES[listTab]}” yet.</p></div>`
-        : '<div class="msg"><p>Your list is empty. Press + on any anime to save it here, then count episodes as you watch.</p><a class="btn" href="#/browse">Browse anime</a></div>');
+      || (all.length
+        ? emptyState({ glyph: '✓', title: `Nothing under “${STATUSES[listTab]}” yet`, text: 'Pick another filter above to see the rest of your list.' })
+        : emptyState({
+          glyph: '次',
+          title: 'Your list is empty',
+          text: 'Press + on any anime to save it here, then count episodes as you watch.',
+          actions: [{ label: 'Browse anime', href: '#/browse' }, { label: 'Watch for free on YouTube', href: '#/browse?tab=free' }],
+        }));
   });
 }
 
@@ -343,6 +372,7 @@ async function openDetail(id) {
     if (run !== detailRun || !dialogOpen()) return;
     detailMedia = m;
     known.set(m.id, m);
+    noteViewed(m);
     document.title = `${nameOf(m)} · Tsugi`;
     const next = m.nextAiringEpisode;
     const watchSources = sources(m), watchServices = services(m);

@@ -8,12 +8,12 @@ Plain HTML, CSS and JavaScript. No build step, no API key, no server, no account
 
 | Address | Page |
 | --- | --- |
-| `#/` | Home: spotlight, continue watching, on air next, themed rows |
+| `#/` | Home: spotlight, continue watching, recently viewed, on air next, themed rows |
 | `#/browse` | Catalogue with `tab`, `q` (search), `genre`, `format` and `year` |
 | `#/anime/{AniList id}` | Details |
 | `#/watch/{AniList id}/{episode}` | AniPM embedded player, dynamic episode list, and a separate official YouTube section |
 | `#/latest`, `#/week`, `#/genres`, `#/list`, `#/history` | Latest episodes, schedule, genres, your list, watch history |
-| `#/about`, `#/privacy`, `#/terms` | Information |
+| `#/about`, `#/privacy`, `#/terms`, `#/settings` | Information and saved preferences |
 
 ## Where the videos come from
 
@@ -45,15 +45,18 @@ playback; serve or deploy the folder over HTTP(S) so the APIs and embedded playe
                       browse URLs, the AniList client, the AniPM state adapter
     app.js            AniList requests, saved list, browse grid, details panel
     fx.js             motion and reveal effects (skipped for reduced motion / lite mode)
+    ui.js             touch feedback, saved preferences, recently viewed, back to top
     home.js           spotlight, air times, weekly schedule, share, theme
     watch.js          AniPM player, YouTube fallback, episode queue, history
     search.js         search box and suggestions
     pages.js          home rows, latest episodes, genres, text pages
     main.js           routing, event delegation, keyboard shortcuts, boot
-    theme.js          applies the saved theme and lite mode before the first paint
+    theme.js          applies the saved theme, density, motion level and lite mode
+                      before the first paint
     sw.js             unregisters the offline helper an earlier version installed
     style.css         base layout and components
     polish.css        the visual polish layer (loaded after style.css)
+    cinema.css        glass, motion and interaction layer (loaded last)
     fonts/            Dela Gothic One and Zen Kaku Gothic New + their OFL licence files
 
 ## Script load order and global dependencies
@@ -67,13 +70,17 @@ scope and the order in `index.html` is a hard contract**:
 3. `app.js` — pulls the helpers out of `TsugiCore` into plain globals, declares the shared
    vocabulary (`$ esc safeUrl nameOf sources services …`), builds the API client and the
    storage wrapper.
-4. `fx.js`, `home.js`, `watch.js`, `search.js`, `pages.js` — features, in that order.
-5. `main.js` — last. It wires events, runs `route()`, and removes the `#boot` overlay; if
+4. `fx.js` — reveal, ripple, tilt and the view-transition helper; it also owns the
+   `motion` object built from `core.js#createMotion`.
+5. `ui.js` — needs `store` (app.js) and `motion`/`calm`/`reveal` (fx.js), and is used by
+   the renderers below, so it loads after those two and before the pages.
+6. `home.js`, `watch.js`, `search.js`, `pages.js` — features, in that order.
+7. `main.js` — last. It wires events, runs `route()`, and removes the `#boot` overlay; if
    you see the boot message, one of the earlier scripts threw.
 
 Rules of thumb:
 
-- A new top-level `const`/`function` name must be unique across all nine files. Two scripts
+- A new top-level `const`/`function` name must be unique across all ten files. Two scripts
   declaring the same name is a `SyntaxError` ("Identifier already declared") that takes the
   whole app down.
 - A new cross-file helper belongs in `core.js` and must be added to the destructuring block
@@ -84,7 +91,7 @@ Rules of thumb:
 
 ## Saved data
 
-Everything stays in one browser. Five `localStorage` keys, all written through
+Everything stays in one browser. Eight `localStorage` keys, all written through
 `core.js#createStore` (which never throws when storage is blocked or full):
 
 | Key | Shape | Written by |
@@ -94,6 +101,9 @@ Everything stays in one browser. Five `localStorage` keys, all written through
 | `tsugi-cache` | JSON array of `[cacheKey,{at,data}]`, newest first, capped at ~400 kB / 12 entries | `createApi().save()` in core.js |
 | `tsugi-theme` | `"dark"` or `"light"` | theme.js / setTheme() |
 | `tsugi-autonext` | `"on"` or `"off"` | setAutoNext() |
+| `tsugi-recent-v1` | JSON array of `{id,title,cover,at}`, newest first, max 12 | `noteViewed()` in ui.js |
+| `tsugi-motion` | `"full"`, `"calm"` or `"minimal"` | Settings (ui.js) |
+| `tsugi-density` | `"comfortable"` or `"compact"` | Settings (ui.js) |
 
 Compatibility rules:
 
@@ -103,6 +113,9 @@ Compatibility rules:
   not replaced), so adding a field later does not wipe older data.
 - The `-v1` suffixes are the migration hook: changing a shape means writing a new key and
   reading the old one once, then removing it.
+- Preferences are validated by `parseMotion` / `parseDensity`, and the recent list by
+  `parseRecent` (unknown ids, empty titles and non-https artwork are dropped), so a
+  hand-edited value cannot leave the site unreadable.
 - `hide: true` on a history entry means "removed from Continue watching". Playing the title
   again clears it (`core.js#historyEntry`).
 
@@ -183,6 +196,58 @@ Deliberately avoided so older WebViews keep working: `Object.hasOwn`, `structure
 `String.prototype.replaceAll`, `Array.prototype.at`, and calling `requestIdleCallback`
 detached from `window` (see `core.js#scheduleIdle`). `test/dom.test.js` enforces this list.
 
+## Interface layer: glass, touch feedback and motion
+
+`cinema.css` and `ui.js` add the visual and interaction system. Nothing in the older files
+was removed to make room for it; both are additive layers.
+
+**One press behaviour.** `ui.js` has a single delegated `pointerdown`/`pointerup` listener
+that adds `.is-pressed` to whatever was pressed (cards, buttons, tabs, chips, episodes,
+nav links, the back-to-top control). CSS does the rest. Presses animate the `scale`
+property, not `transform`, so the entrance animations in `style.css` (which animate
+`transform`) never fight with a press. Ripples are one delegated listener in `fx.js`.
+
+**Tokens.** Everything is driven from custom properties on `:root` in `cinema.css`:
+`--ui-glass*`, `--ui-line*`, `--ui-hi`, `--ui-shadow-1…3`, `--ui-press`, `--ui-d1…d4`
+(press, colour, surface, entrance) and `--ui-ease` / `--ui-spring`. Change a duration or a
+radius in one place and the whole site follows.
+
+**Backdrop blur budget.** `backdrop-filter` is only used on small or few surfaces: the
+header, the mobile bottom bar, the dialog and its backdrop, the toast, the back-to-top
+button, the quick-play button and the header's floating bits. Posters, rows, rails, player
+panels and page intros use translucent gradients and borders instead, which cost nothing to
+paint. `lite` mode (low memory or data saver, decided in `theme.js`) removes every blur.
+
+**Motion levels.** Settings offers Full motion, Reduced and Minimal. `core.js#createMotion`
+is the single source of truth and treats the system's `prefers-reduced-motion` as a
+ceiling: choosing "Full" never overrides it. Reduced stops the spotlight slideshow, the
+ripples, the poster tilt and every decorative loop but keeps colour and state feedback;
+Minimal removes transitions entirely. The old `prefers-reduced-motion` blocks still apply
+on top.
+
+**Density.** Comfortable (default) or Compact, saved as `tsugi-density`, applied before the
+first paint by `theme.js` so there is no layout jump.
+
+**New on the page.**
+
+- *Recently viewed* — the last 12 titles whose details panel was opened, in a rail on the
+  home page, kept separate from the watch history. Clear it from the rail or from Settings.
+- *Quick actions* — `▶` on any card that has an official source jumps straight to the
+  player; `+`/`✓` saves or opens the title. They are real links and buttons, not overlays
+  that swallow the card's own click.
+- *Back to top* — appears after 600px, above the mobile bottom bar, keyboard reachable.
+- *Empty states* — `emptyState()` in `ui.js` renders the shared composition (glyph, title,
+  sentence, actions) for the empty list, an empty filter, no search results, no recent
+  broadcasts and an empty schedule.
+- *Tucked header* — where the header is sticky, it slides away while reading downwards and
+  returns on any upward scroll, on hover or on focus.
+
+**Accessibility.** Every pressable is a real `<a>` or `<button>`; `#back-top` and the icon
+glyphs are labelled; the density and motion controls are `aria-pressed` buttons in a
+labelled group; the dialog keeps its accessible name (`aria-labelledby`, plus a static
+`aria-label` for the moment before a title loads); focus rings are always visible; and
+`prefers-reduced-motion` is honoured before any of the above.
+
 ## Performance notes
 
 - Identical AniList requests share one in-flight request; results are reused for 15 minutes.
@@ -198,12 +263,20 @@ detached from `window` (see `core.js#scheduleIdle`). `test/dom.test.js` enforces
 - History writes are throttled (~1/second) and history/cache writes happen off the hot path.
 - Playback countdowns pause when the tab is hidden; the player ticker does nothing while the
   page is in the background.
-- Poster art is lazy-loaded; the spotlight image is prioritised; `lite` mode drops blur,
-  glow and the poster tilt on low-memory or data-saver devices.
+- Poster art is lazy-loaded and fades in; a poster that fails to load leaves a styled
+  placeholder instead of a hole, so nothing reflows.
+- The spotlight image is prioritised; `lite` mode drops blur, glow and the poster tilt on
+  low-memory or data-saver devices.
+- The interaction layer adds three document-level listeners in total (pointerdown,
+  pointerup/pointercancel, a delegated click) plus one rAF-throttled scroll listener. Cards,
+  rails and grids can be re-rendered freely without attaching anything to them.
+- No animation loops run on their own: the press feedback clears on `pointerup` (or after
+  1.2s), the scroll work is capped at one frame, and the spotlight timer stops when the tab
+  is hidden, the panel is open or the visitor asked for less motion.
 
 ## Testing
 
-    npm test          # node --test: 48 unit/contract tests + a 10-test boot suite
+    npm test          # node --test: 51 unit/contract tests + a 14-test boot suite
     npm run lint      # ESLint
     npm run syntax    # node --check on every script
     npm run verify    # all three
@@ -215,16 +288,18 @@ What is covered:
 
 | Suite | Covers |
 | --- | --- |
-| `test/core.test.js` | escaping, `nameOf` null-safety, `safeCssUrl`, episode parsing/normalisation, episode resolution (never silently changed), sub/dub choice, AniPM state adapter, YouTube link parsing, saved-list and history validation, export/import (new and legacy), Continue Watching dismissal, browse URL round-trip, seasons, times, schedule pagination, idle scheduling |
+| `test/core.test.js` | escaping, `nameOf` null-safety, `safeCssUrl`, episode parsing/normalisation, episode resolution (never silently changed), sub/dub choice, AniPM state adapter, YouTube link parsing, saved-list and history validation, export/import (new and legacy), Continue Watching dismissal, browse URL round-trip, seasons, times, schedule pagination, idle scheduling, motion/density validation, the system motion ceiling, recently-viewed de-duplication and cap |
 | `test/api.test.js` | caching, freshness, in-flight de-duplication, timeouts, 429 back-off, 404/API errors, partial data, stale-cache fallback, persisted cache budget, corrupt/blocked storage, `clear()` |
 | `test/dom.test.js` | every `$('id')` exists, every `data-*` selector is produced, local file references, cache-busting tokens and script order, CSP parity and host coverage, avoided-API list, accessibility scaffolding |
-| `test/boot.dom.test.js` | boots `index.html` plus every script against a DOM shim and walks the real flows: home rows, a shared browse link, details open/close (including the no-`showModal` fallback), the AniPM deck and queue, a missing episode being announced instead of swapped, sub/dub and prev/next, adding to the list, search suggestions, text pages and the weekly schedule |
+| `test/boot.dom.test.js` | boots `index.html` plus every script against a DOM shim and walks the real flows: home rows, a shared browse link, details open/close (including the no-`showModal` fallback), the AniPM deck and queue, a missing episode being announced instead of swapped, sub/dub and prev/next, adding to the list, search suggestions, text pages, the weekly schedule, recently viewed, quick play, the back-to-top control and the tucked header, press feedback, and the Settings page saving the animation and density choices |
 
 The boot suite is an integration test, **not** a browser test: `linkedom` is a DOM
 implementation, so layout, paint, media playback and real network responses are simulated.
-It exists because it catches wiring faults unit tests cannot - it found two in this pass
-(an undismissable details panel in engines without `<dialog>`, and the "episode N was not
-available" notice being overwritten by the next mode switch).
+It exists because it catches wiring faults unit tests cannot - it found three in the repair
+pass (an undismissable details panel in engines without `<dialog>`, the "episode N was not
+available" notice being overwritten by the next mode switch, and the fallback dialog state
+being read from a property that does not exist without `<dialog>` support). What it cannot
+check is how any of this *looks*: layout, paint and real touch gestures need a browser.
 
 Optional browser smoke tests live in `e2e/` and are **not** part of `npm test`. They need a
 real browser and were not executed in the environment where this pass was written:

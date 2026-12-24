@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const exists = f => fs.existsSync(path.join(ROOT, f));
 
-const SCRIPTS = ['core.js', 'app.js', 'fx.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js'];
+const SCRIPTS = ['core.js', 'app.js', 'fx.js', 'ui.js', 'home.js', 'watch.js', 'search.js', 'pages.js', 'main.js'];
 const JS_FILES = [...SCRIPTS, 'theme.js', 'sw.js'];
 const SOURCES = Object.fromEntries(JS_FILES.map(f => [f, read(f)]));
 const INDEX = read('index.html');
@@ -159,14 +159,14 @@ test('the shipped pages have the accessibility scaffolding the app relies on', (
   assert.match(INDEX, /<dialog id="detail"/);
   assert.match(INDEX, /<div id="toast" role="status"/);
   // Every nav entry points at a route the router knows.
-  const routes = new Set(['', 'browse', 'week', 'latest', 'list', 'history', 'genres', 'about', 'privacy', 'terms']);
+  const routes = new Set(['', 'browse', 'week', 'latest', 'list', 'history', 'genres', 'about', 'privacy', 'terms', 'settings']);
   for (const m of INDEX.matchAll(/href="#\/([a-z]*)/g)) {
     assert.ok(routes.has(m[1]) || m[1].startsWith('browse?') || m[1] === 'watch' || m[1] === 'anime', `unknown route #/${m[1]}`);
   }
 });
 
 test('no source file is empty or accidentally truncated', () => {
-  for (const f of [...JS_FILES, 'index.html', 'style.css', 'polish.css', '404.html', 'vercel.json']) {
+  for (const f of [...JS_FILES, 'index.html', 'style.css', 'polish.css', 'cinema.css', '404.html', 'vercel.json']) {
     const src = read(f);
     assert.ok(src.trim().length > 100, `${f} looks empty`);
     assert.ok(!/TK_TODO|<<<<<<<|>>>>>>>/.test(src), `${f} has a merge conflict marker`);

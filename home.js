@@ -50,7 +50,8 @@ function showHero(i) {
 }
 function heroClock() {
   clearTimeout(heroTimer);
-  const stop = heroPaused || heroHeld;
+  // A saved "reduced motion" preference stops the slideshow without touching the timer.
+  const stop = heroPaused || heroHeld || calm.matches;
   $('hero').classList.toggle('still', stop);
   const b = $('hero').querySelector('[data-hero-pause]');
   if (b) { b.textContent = heroPaused ? '▶' : '❚❚'; b.setAttribute('aria-label', heroPaused ? 'Play slideshow' : 'Pause slideshow'); }
@@ -127,7 +128,7 @@ async function renderWeek() {
       return `<article class="slot"><time datetime="${at.toISOString()}">${clock(at)}</time><a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"></a>
         <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${m.episodes ? ` of ${m.episodes}` : ''}, <span data-at="${+at}">${wait(at)}</span></p></div>
         <button class="add" data-add="${m.id}"></button></article>`;
-    }).join('') || '<div class="msg"><p>No episodes are scheduled for this day yet.</p></div>';
+    }).join('') || emptyState({ glyph: '▤', title: 'No episodes scheduled', text: 'Nothing is listed for this day yet. Tomorrow may be busier, or the schedule may not be updated.' });
     if (truncated) box.insertAdjacentHTML('beforeend', '<div class="msg"><p>This day has more episodes than AniList returns at once, so the list stops early. Choose another day or reload later.</p></div>');
     reveal(box);
     refreshMarks();

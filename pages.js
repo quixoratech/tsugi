@@ -86,7 +86,7 @@ async function loadLatest(append) {
       return `<article class="slot"><time datetime="${new Date(s.airingAt * 1000).toISOString()}">${ago(s.airingAt * 1000)}</time><a href="#/anime/${m.id}" tabindex="-1" aria-hidden="true"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"></a>
         <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${sources(m).length ? ', official channel available' : ''}</p></div><button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
     }).join(''));
-    if (!box.children.length) msg.innerHTML = '<div class="msg"><p>No episodes have aired recently.</p></div>';
+    if (!box.children.length) msg.innerHTML = emptyState({ glyph: '◷', title: 'Nothing aired recently', text: 'No broadcast episodes are listed for the last few hours. Check back later, or browse the schedule.' });
     more.hidden = !Page.pageInfo.hasNextPage;
     reveal(box);
     refreshMarks();
@@ -159,7 +159,40 @@ const TEXT = {
     <h3>Age</h3>
     <p>Titles AniList marks as adult are left out. Other titles can still include mature themes.</p>`,
 };
+/* Settings is a real page: two saved choices plus the data controls that already exist. */
+TEXT.settings = `<h2>Settings</h2>
+  <p>Two choices, saved in this browser only. Tsugi has no account, so nothing here is sent anywhere.</p>
+  <div class="prefs">
+    <div>
+      <h3>Animation</h3>
+      <p id="motion-note"></p>
+      <div class="seg" role="group" aria-label="Animation level">
+        <button type="button" data-motion-set="full">Full motion</button>
+        <button type="button" data-motion-set="calm">Reduced</button>
+        <button type="button" data-motion-set="minimal">Minimal</button>
+      </div>
+    </div>
+    <div class="pref-row">
+      <div><h3>Card size</h3><p id="density-note"></p></div>
+      <div class="seg" role="group" aria-label="Card size">
+        <button type="button" data-density-set="comfortable">Comfortable</button>
+        <button type="button" data-density-set="compact">Compact</button>
+      </div>
+    </div>
+    <div class="pref-row">
+      <div><h3>Recently viewed</h3><p>The titles you opened most recently, shown above the schedule on the home page.</p></div>
+      <div class="seg" role="group" aria-label="Recently viewed"><button type="button" data-recent-clear>Clear</button></div>
+    </div>
+    <div class="pref-row">
+      <div><h3>Your data</h3><p>Your list, watch history and preferences stay in this browser. Erasing also signs your list out of nothing, because there is no account.</p></div>
+      <div><button class="btn quiet" type="button" data-erase>Erase everything</button></div>
+    </div>
+  </div>
+  <p>Autoplay and the sub/dub choice live with the player, on the watch page.</p>`;
+
 const showText = name => {
   $('text').innerHTML = TEXT[name] || '<h2>Page not found</h2><p>This address does not match any page.</p><p><a class="btn" href="#/">Go to the home page</a></p>';
   document.title = TEXT[name] ? `${name[0].toUpperCase()}${name.slice(1)} · Tsugi` : 'Page not found · Tsugi';
+  // The settings buttons show the saved state, and their notes explain what each choice does.
+  if (name === 'settings') applyPrefs();
 };

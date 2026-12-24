@@ -772,10 +772,17 @@ function clearHistory() {
 function dropHistory(id) {
   const e = past[id];
   if (!e) return;
-  delete past[id];
-  savePast(true);
-  renderHistory();
-  toast(`Removed ${e.title}`, () => { past[id] = e; savePast(true); if (view === 'history') renderHistory(); });
+  const row = document.querySelector(`.past [data-drop="${id}"]`)?.closest('.past');
+  if (row?.classList.contains('leaving')) return;
+  const finish = () => {
+    delete past[id];
+    savePast(true);
+    renderHistory();
+    toast(`Removed ${e.title}`, () => { past[id] = e; savePast(true); if (view === 'history') renderHistory(); });
+  };
+  if (!row) return finish();
+  row.classList.add('leaving');
+  setTimeout(finish, calm.matches ? 0 : 200);
 }
 function renderHistory() {
   const items = historyItems(past);
@@ -789,7 +796,12 @@ function renderHistory() {
       <div><a class="name" href="#/watch/${e.id}/${episode}">${esc(e.title)}</a><p class="meta">Episode ${episode}, ${watched ? 'finished' : `stopped at ${mmss(e.time || 0)} of ${mmss(e.dur || 0)}`}</p>
       <p class="meta">${when}${e.seen?.length ? `, ${e.seen.length} watched in total` : ''}</p></div>
       <button class="icon" data-drop="${e.id}" aria-label="Remove ${esc(e.title)} from history">×</button></article>`;
-  }).join('') || '<div class="msg"><p>Nothing here yet. Episodes you play on this site are listed here.</p><a class="btn" href="#/browse?tab=free">Browse anime</a></div>';
+  }).join('') || emptyState({
+    glyph: '▶',
+    title: 'Nothing here yet',
+    text: 'Episodes you play on this site are listed here, so you can pick them up again later.',
+    actions: [{ label: 'Watch for free on YouTube', href: '#/browse?tab=free' }, { label: 'Browse anime', href: '#/browse' }],
+  });
 }
 
 function lights() {
