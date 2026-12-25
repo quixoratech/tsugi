@@ -2,7 +2,7 @@
 
 Discover anime, play available episodes through AniPM's embedded player, keep official
 YouTube alternatives at hand, see what airs next in your timezone, and track your progress.
-Plain HTML, CSS and JavaScript. No build step, no API key, no server, no accounts.
+Plain HTML, CSS and JavaScript. The production CSS bundle is committed, so deployment needs no build step, API key, backend server or account. Run `npm run build:css` after editing the source stylesheets.
 
 ## Pages
 
@@ -296,13 +296,14 @@ labelled group; the dialog keeps its accessible name (`aria-labelledby`, plus a 
 
 ## Testing
 
-    npm test          # node --test: 52 unit/contract tests + a 14-test boot suite
+    npm test          # 67 unit, contract and DOM-shim tests
     npm run lint      # ESLint
     npm run syntax    # node --check on every script
-    npm run verify    # all three
+    npm run verify    # rebuild CSS, then syntax, lint and all 67 unit/DOM tests
+    npm run test:browser  # 10 real Chromium browser tests
 
-Nothing is installed to run the site itself; `eslint` and `linkedom` are dev-only. If
-`linkedom` is missing, the boot suite skips itself and everything else still runs.
+Nothing is installed to run the site itself; `eslint`, `linkedom`, `clean-css-cli` and
+`@playwright/test` are dev-only. If `linkedom` is missing, the DOM-shim boot suite skips itself.
 
 What is covered:
 
@@ -321,19 +322,22 @@ available" notice being overwritten by the next mode switch, and the fallback di
 being read from a property that does not exist without `<dialog>` support). What it cannot
 check is how any of this *looks*: layout, paint and real touch gestures need a browser.
 
-Optional browser smoke tests live in `e2e/` and are **not** part of `npm test`. They need a
-real browser and were not executed in the environment where this pass was written:
+Browser smoke tests live in `e2e/` and are **not** part of `npm test`. They use mocked AniList,
+AniPM and YouTube responses. Install Chromium once, start the static server in another
+terminal, then run them:
 
-    npm i -D @playwright/test && npx playwright install chromium
-    npm start                       # in another terminal
+    npx playwright install chromium
+    npm start
     npm run test:browser
+
+The responsive regression checks ten viewport widths (360–1920px) across ten primary routes.
 
 ## Publishing
 
 **GitHub Pages:** Settings → Pages → Deploy from a branch → `main` → `/ (root)`. The
 `.nojekyll` file keeps the folder served as-is.
 
-**Vercel:** import the repository; it is a static site with no build command. `vercel.json`
+**Vercel:** import the repository; it is a static site with no build command because `app.min.css` is committed. Rebuild it with `npm run build:css` after changing `style.css`, `polish.css`, `cinema.css` or `responsive.css`. `vercel.json`
 adds the security headers and caching:
 
 | Path | Cache |

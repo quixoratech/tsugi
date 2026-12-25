@@ -5,26 +5,52 @@ const HERO_MS = 8000;
 let heroItems = [], heroAt = 0, heroTimer = 0, heroPaused = calm.matches, heroHeld = false;
 
 const heroArt = m => (innerWidth < 681
-  ? (m.coverImage.extraLarge || m.coverImage.large)
+  ? (m.coverImage.medium || m.coverImage.large)
   : (m.bannerImage || m.coverImage.extraLarge || m.coverImage.large));
 /* Five is all the spotlight shows; asking for ten made the first request twice as big. */
 async function loadHero() {
   const box = $('hero');
-  box.innerHTML = '<div class="hero-load"></div>';
+  // A single-record request paints the first spotlight quickly. The remaining
+  // carousel entries are fetched separately after the first item is on screen.
+  try {
+    await instant(`query{Page(perPage:1){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
+      const first = Page.media.find(m => safeUrl(heroArt(m)));
+      if (!first) return;
+      heroItems = [first];
+      known.set(first.id, first);
+      renderHeroItems();
+    });
+    if (heroItems.length) loadHeroExtras();
+  } catch {
+    // Keep the useful, static discovery panel in place when AniList is unavailable.
+    box.classList.add('fallback');
+  }
+}
+
+async function loadHeroExtras() {
   try {
     await instant(`query{Page(perPage:5){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
       const items = Page.media.filter(m => safeUrl(heroArt(m))).slice(0, 5);
-      if (!items.length || items.map(m => m.id).join() === heroItems.map(m => m.id).join()) return;
+      if (items.length <= heroItems.length) return;
+      const activeId = heroItems[heroAt]?.id;
       heroItems = items;
       heroItems.forEach(m => known.set(m.id, m));
-      box.innerHTML = `<div class="hero-art">${heroItems.map(() => '<img alt="" decoding="async">').join('')}</div>
-      <div class="hero-text" id="hero-text"></div>
-      <div class="hero-pick">${heroItems.map((m, i) => `<button data-hero="${i}" aria-label="Show ${esc(nameOf(m))}"><img src="${safeUrl(m.coverImage.medium)}" alt="" decoding="async"><i></i></button>`).join('')}
-      <button class="hero-pause" data-hero-pause></button></div>`;
-      showHero(0);
+      heroAt = Math.max(0, heroItems.findIndex(m => m.id === activeId));
+      renderHeroItems();
     });
-    if (!heroItems.length) throw 0;
-  } catch { if (!heroItems.length) { box.innerHTML = ''; box.classList.add('empty'); } } // the rest of the page still works without it
+  } catch { /* the first spotlight remains usable without the extra carousel items */ }
+}
+
+function renderHeroItems() {
+  const box = $('hero');
+  const picks = heroItems.map((m, i) => `<button data-hero="${i}" aria-label="Show ${esc(nameOf(m))}">${innerWidth < 681
+    ? `<span class="hero-dot" style="--dot:${color(m.coverImage.color)}"></span>`
+    : `<img src="${safeUrl(m.coverImage.medium)}" width="96" height="144" alt="" loading="lazy" decoding="async">`}<i></i></button>`).join('');
+  box.classList.remove('fallback');
+  box.innerHTML = `<div class="hero-art">${heroItems.map(() => '<img width="1600" height="900" alt="" decoding="async">').join('')}</div>
+    <div class="hero-text" id="hero-text"></div>
+    <div class="hero-pick">${picks}<button class="hero-pause" data-hero-pause></button></div>`;
+  showHero(heroAt);
 }
 /* Only the picture on screen is fetched; the next one follows a few seconds later. */
 function heroImage(i) {
@@ -100,7 +126,7 @@ async function loadAiring() {
     box.innerHTML = items.map((s, i) => {
       const m = s.media, at = new Date(s.airingAt * 1000);
       return `<li style="--i:${Math.min(i, 8)}"><time datetime="${at.toISOString()}">${clock(at)}</time><span class="in" data-at="${+at}">${wait(at)}</span>
-        <a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"><span><b>${esc(nameOf(m))}</b><small>Episode ${s.episode}</small></span></a></li>`;
+        <a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" width="56" height="80" alt="" loading="lazy" decoding="async"><span><b>${esc(nameOf(m))}</b><small>Episode ${s.episode}</small></span></a></li>`;
     }).join('') || '<li class="air-msg">Nothing is scheduled in the next 24 hours.</li>';
     if (truncated) box.insertAdjacentHTML('beforeend', '<li class="air-msg">Showing the next 100 episodes. The schedule page lists each day in full.</li>');
   } catch (err) {
@@ -132,7 +158,7 @@ async function renderWeek() {
     if (run !== dayRun) return;
     box.innerHTML = items.map(s => {
       const m = s.media, at = new Date(s.airingAt * 1000);
-      return `<article class="slot"><time datetime="${at.toISOString()}">${clock(at)}</time><a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"></a>
+      return `<article class="slot"><time datetime="${at.toISOString()}">${clock(at)}</time><a href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" width="56" height="80" alt="" loading="lazy" decoding="async"></a>
         <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${m.episodes ? ` of ${m.episodes}` : ''}, <span data-at="${+at}">${wait(at)}</span></p></div>
         <button class="add" data-add="${m.id}"></button></article>`;
     }).join('') || emptyState({ glyph: '▤', title: 'No episodes scheduled', text: 'Nothing is listed for this day yet. Tomorrow may be busier, or the schedule may not be updated.' });

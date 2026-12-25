@@ -160,7 +160,7 @@ function card(m) {
   const watchable = sources(m).length;
   // Quick actions: the poster opens details, ▶ starts watching, + saves it.
   return `<article class="card"><a href="#/anime/${m.id}">
-    <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.large)}" alt="" loading="lazy" decoding="async">${watchable ? '<span class="plays">▶ Full episodes</span>' : ''}${m.averageScore ? `<span class="score" aria-hidden="true">${m.averageScore}%</span>` : ''}</div>
+    <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.large)}" width="220" height="330" alt="" loading="lazy" decoding="async">${watchable ? '<span class="plays">▶ Full episodes</span>' : ''}${m.averageScore ? `<span class="score" aria-hidden="true">${m.averageScore}%</span>` : ''}</div>
     <h3>${esc(nameOf(m))}</h3><p class="meta">${esc(metaLine(m))}</p></a>
     ${watchable ? `<a class="quick" href="#/watch/${m.id}" aria-label="Start watching ${esc(nameOf(m))}"><span aria-hidden="true">▶</span></a>` : ''}
     <button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
@@ -294,7 +294,7 @@ function renderList() {
   const rows = all.filter(e => listTab === 'all' || e.status === listTab);
   keepFocus($('rows'), () => {
     $('rows').innerHTML = rows.map(e => `<article class="row">
-      <a href="#/anime/${e.id}" tabindex="-1" aria-hidden="true"><img src="${safeUrl(e.cover)}" alt="" loading="lazy"></a>
+      <a href="#/anime/${e.id}" tabindex="-1" aria-hidden="true"><img src="${safeUrl(e.cover)}" width="56" height="80" alt="" loading="lazy"></a>
       <div><a class="name" href="#/anime/${e.id}">${esc(e.title)}</a><p class="meta">${esc(FORMATS[e.format] || '')}</p></div>
       ${progress(e)}<div class="r-status">${statusSelect(e)}</div><div class="r-score">${scoreSelect(e)}</div>
       <button class="icon r-del" data-del="${e.id}" aria-label="Remove ${esc(e.title)}">×</button></article>`).join('')
@@ -380,7 +380,7 @@ async function openDetail(id) {
   const run = ++detailRun;
   detailMedia = null;
   const seen = known.get(id) || preview.get(id);
-  detail.innerHTML = seen ? `${CLOSE}<div class="banner" style="--c:${color(seen.coverImage.color)}"></div><div class="d-body"><div><img class="d-cover" src="${safeUrl(seen.coverImage.large)}" alt=""></div>
+  detail.innerHTML = seen ? `${CLOSE}<div class="banner" style="--c:${color(seen.coverImage.color)}"></div><div class="d-body"><div><img class="d-cover" src="${safeUrl(seen.coverImage.large)}" width="220" height="330" alt=""></div>
     <div class="d-main"><h2 id="d-title">${esc(nameOf(seen))}</h2><p class="native">Loading…</p></div></div>`
     : `${CLOSE}<div class="banner"></div><div class="msg"><p id="d-title">Loading…</p></div>`;
   openDialog();
@@ -415,17 +415,17 @@ async function openDetail(id) {
     const video = m.trailer?.site === 'youtube' && /^[\w-]+$/.test(m.trailer.id) ? m.trailer.id : '';
     const related = m.relations.edges.filter(e => e.node.type === 'ANIME' && !e.node.isAdult && ['PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY', 'SPIN_OFF', 'ALTERNATIVE'].includes(e.relationType)).slice(0, 10);
     const canWatch = watchSources.length || watchServices.length || m.streamingEpisodes.length;
-    const mini = (r, label) => `<a href="#/anime/${r.id}"><img src="${safeUrl(r.coverImage.large)}" alt="" loading="lazy">${label ? `<small>${label}</small>` : ''}${esc(nameOf(r))}</a>`;
+    const mini = (r, label) => `<a href="#/anime/${r.id}"><img src="${safeUrl(r.coverImage.large)}" width="220" height="330" alt="" loading="lazy">${label ? `<small>${label}</small>` : ''}${esc(nameOf(r))}</a>`;
     related.concat(recs.map(node => ({ node }))).forEach(e => { if (!known.has(e.node.id)) preview.set(e.node.id, e.node); });
     detail.innerHTML = `${CLOSE}<div class="banner" style="--c:${color(m.coverImage.color)}"></div>
-      <div class="d-body"><div><img class="d-cover" src="${safeUrl(m.coverImage.large)}" alt="">
+      <div class="d-body"><div><img class="d-cover" src="${safeUrl(m.coverImage.large)}" width="220" height="330" alt="">
         <dl class="facts">${Object.entries(facts).filter(f => f[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
       <div class="d-main"><h2 id="d-title">${esc(nameOf(m))}</h2><p class="native" lang="ja">${esc(m.title.native)}</p>
         <div class="d-links">${canWatch ? `<a class="btn go" href="#/watch/${m.id}">▶ ${watchSources.length ? 'Watch now' : 'Where to watch'}</a>` : ''}${video ? `<button class="btn quiet" data-trailer="${video}">Play trailer</button>` : ''}<button class="btn quiet" data-share="${m.id}">Share</button></div>
         <div class="track" data-for="${m.id}">${trackControls(m.id)}</div>
         <p class="desc">${esc(plainText(m.description) || 'No description yet.')}</p>
         <p class="chips">${m.genres.map(g => `<a href="#/browse?genre=${encodeURIComponent(g)}">${esc(g)}</a>`).join('')}</p>
-        ${m.characters.edges.length ? `<h3>Characters and voices</h3><ul class="cast">${m.characters.edges.map(e => `<li><img src="${safeUrl(e.node.image.medium)}" alt="" loading="lazy"><span><b>${esc(e.node.name.full)}</b><small>${esc(e.voiceActors[0]?.name.full || titleCase(e.role))}</small></span></li>`).join('')}</ul>` : ''}
+        ${m.characters.edges.length ? `<h3>Characters and voices</h3><ul class="cast">${m.characters.edges.map(e => `<li><img src="${safeUrl(e.node.image.medium)}" width="48" height="72" alt="" loading="lazy"><span><b>${esc(e.node.name.full)}</b><small>${esc(e.voiceActors[0]?.name.full || titleCase(e.role))}</small></span></li>`).join('')}</ul>` : ''}
         ${related.length ? `<h3>Same story</h3><div class="recs">${related.map(e => mini(e.node, titleCase(e.relationType))).join('')}</div>` : ''}
         ${recs.length ? `<h3>If you like this</h3><div class="recs">${recs.map(r => mini(r)).join('')}</div>` : ''}
         <p class="more-info"><a href="${safeUrl(m.siteUrl)}" target="_blank" rel="noopener">More on AniList</a></p>

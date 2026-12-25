@@ -2,7 +2,7 @@
   "name": "tsugi",
   "version": "1.1.0",
   "private": true,
-  "description": "Tsugi: discover anime, watch available episodes through embedded players, and track your progress. Plain HTML, CSS and JavaScript with no build step.",
+  "description": "Tsugi: discover anime, watch available episodes through embedded players, and track your progress. Plain HTML, CSS and JavaScript with a committed minified production stylesheet.",
   "keywords": [
     "anime",
     "anilist",
@@ -20,11 +20,18 @@
     "test:watch": "node --test --watch",
     "lint": "eslint .",
     "syntax": "for f in core.js app.js fx.js ui.js home.js watch.js search.js pages.js main.js sw.js; do node --check \"$f\" || exit 1; done",
-    "verify": "npm run syntax && npm run lint && npm test",
-    "test:browser": "playwright test --config e2e/playwright.config.mjs"
+    "verify": "npm run build:css && npm run syntax && npm run lint && npm test",
+    "test:browser": "playwright test --config e2e/playwright.config.mjs",
+    "build:css": "cleancss -O2 -o app.min.css style.css polish.css cinema.css responsive.css"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "clean-css-cli": "^5.6.3",
     "eslint": "^8.57.0",
     "linkedom": "^0.18.15"
+  },
+  "overrides": {
+    "htmlparser2": "^12.0.0",
+    "domutils": "^4.1.2"
   }
 }

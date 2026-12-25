@@ -25,7 +25,7 @@ function openHints(html) {
   $('q').setAttribute('aria-expanded', 'true');
 }
 const seeAll = q => `<a role="option" id="hint-all" class="hint-all" tabindex="-1" href="${esc(browseHash({ tab: 'trending', q }))}">See all results for “${esc(q)}”</a>`;
-const hintRow = m => `<a role="option" id="hint-${m.id}" tabindex="-1" href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" alt=""><span><b>${esc(nameOf(m))}</b><small>${esc(metaLine(m))}</small></span></a>`;
+const hintRow = m => `<a role="option" id="hint-${m.id}" tabindex="-1" href="#/anime/${m.id}"><img src="${safeUrl(m.coverImage.medium)}" width="36" height="52" alt="" loading="lazy" decoding="async"><span><b>${esc(nameOf(m))}</b><small>${esc(metaLine(m))}</small></span></a>`;
 
 function paintHints(items, q) {
   items.forEach(m => known.set(m.id, m));

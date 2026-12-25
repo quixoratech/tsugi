@@ -86,7 +86,7 @@ function renderRecent() {
   const rail = box.querySelector('#recent-row');
   if (!rail) return;
   rail.innerHTML = items.map(e => `<article class="card">
-      <a href="#/anime/${e.id}"><div class="cover">${e.cover ? `<img src="${esc(e.cover)}" alt="" loading="lazy" decoding="async">` : ''}</div>
+      <a href="#/anime/${e.id}"><div class="cover">${e.cover ? `<img src="${esc(e.cover)}" width="220" height="330" alt="" loading="lazy" decoding="async">` : ''}</div>
       <h3>${esc(e.title)}</h3></a></article>`).join('');
   reveal(rail);
 }

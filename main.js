@@ -49,7 +49,16 @@ function showView(hash) {
   if (view === 'home') {
     renderContinue();
     renderRecent();
-    if (!homeLoaded) { homeLoaded = true; loadHero(); loadAiring(); loadRows(); }
+    if (!homeLoaded) {
+      const startHome = () => {
+        if (view !== 'home' || homeLoaded) return;
+        homeLoaded = true;
+        loadHero(); loadAiring(); loadRows();
+      };
+      // Let the static hero placeholder paint before the first AniList response can replace it.
+      if (innerWidth < 681) setTimeout(startHome, 160);
+      else startHome();
+    }
     return;
   }
   if (view === 'latest') return void loadLatest();

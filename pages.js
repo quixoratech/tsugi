@@ -44,7 +44,7 @@ async function fillRows(rows) {
 async function fillRowGroup(rows, box, at) {
   try {
     // One request fills up to three rows.
-    await instant(`query{${rows.map(r => `${r[0]}:Page(perPage:${r[4] || 12}){media(type:ANIME,isAdult:false,${r[3]}){${CARD}}}`).join(' ')}}`, {}, data => {
+    await instant(`query{${rows.map(r => `${r[0]}:Page(perPage:${innerWidth < 681 ? Math.min(r[4] || 12, 8) : (r[4] || 12)}){media(type:ANIME,isAdult:false,${r[3]}){${CARD}}}`).join(' ')}}`, {}, data => {
       for (const r of rows) {
         const list = data?.[r[0]]?.media;
         if (!Array.isArray(list)) continue;
@@ -83,7 +83,7 @@ async function loadLatest(append) {
     box.insertAdjacentHTML('beforeend', Page.airingSchedules.filter(s => s.media && !s.media.isAdult).map(s => {
       const m = s.media;
       known.set(m.id, m);
-      return `<article class="slot"><time datetime="${new Date(s.airingAt * 1000).toISOString()}">${ago(s.airingAt * 1000)}</time><a href="#/anime/${m.id}" tabindex="-1" aria-hidden="true"><img src="${safeUrl(m.coverImage.medium)}" alt="" loading="lazy" decoding="async"></a>
+      return `<article class="slot"><time datetime="${new Date(s.airingAt * 1000).toISOString()}">${ago(s.airingAt * 1000)}</time><a href="#/anime/${m.id}" tabindex="-1" aria-hidden="true"><img src="${safeUrl(m.coverImage.medium)}" width="56" height="80" alt="" loading="lazy" decoding="async"></a>
         <div><a class="name" href="#/anime/${m.id}">${esc(nameOf(m))}</a><p class="meta">Episode ${s.episode}${sources(m).length ? ', official channel available' : ''}</p></div><button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
     }).join(''));
     if (!box.children.length) msg.innerHTML = emptyState({ glyph: '◷', title: 'Nothing aired recently', text: 'No broadcast episodes are listed for the last few hours. Check back later, or browse the schedule.' });

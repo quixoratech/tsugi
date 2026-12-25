@@ -45,7 +45,7 @@ function renderContinue() {
   $('cont-row').innerHTML = items.map(e => {
     const episode = e.provider === 'anipm' ? e.episode : (epNumber(e.name) || e.index + 1);
     const image = e.provider === 'anipm' ? safeUrl(e.cover) : `https://i.ytimg.com/vi/${esc(e.vid)}/mqdefault.jpg`;
-    return `<article class="resume"><a href="#/watch/${e.id}/${episode}"><span class="shot"><img src="${image}" alt="" loading="lazy"><i style="width:${Math.min(100, e.dur ? e.time / e.dur * 100 : 0)}%"></i></span>
+    return `<article class="resume"><a href="#/watch/${e.id}/${episode}"><span class="shot"><img src="${image}" width="320" height="180" alt="" loading="lazy"><i style="width:${Math.min(100, e.dur ? e.time / e.dur * 100 : 0)}%"></i></span>
       <b>${esc(e.title)}</b><small>Episode ${episode}</small></a>
       <button class="icon" data-forget="${e.id}" aria-label="Remove ${esc(e.title)} from continue watching">×</button></article>`;
   }).join('');
@@ -432,7 +432,7 @@ async function openWatch(id, ep = 0) {
         <label class="check"><input type="checkbox" id="autonext" ${autoNext ? 'checked' : ''}> Autoplay next</label>
         <select id="anipm-lang" aria-label="Audio and subtitle version"><option value="sub">Sub</option><option value="dub">Dub</option></select></div>
       <div class="player-note" id="player-note">Playback is provided by AniPM’s embedded player. Episode availability depends on AniPM’s catalogue and sources.</div>
-      <div class="about"><img src="${safeUrl(m.coverImage.large)}" alt=""><div>
+      <div class="about"><img src="${safeUrl(m.coverImage.large)}" width="220" height="330" alt=""><div>
         <h2>${esc(nameOf(m))}</h2><p class="meta">${esc(metaLine(m))}</p>
         <p id="playing" class="playing" hidden></p>
         <div class="track" data-for="${m.id}">${trackControls(m.id)}</div>
@@ -441,7 +441,7 @@ async function openWatch(id, ep = 0) {
         ${srcs.length ? `<div class="services">${srcs.map(source => source.embedCapable
           ? `<div class="youtube-source"><button class="btn quiet" data-source="${esc(source.key)}">Play ${esc(source.name)} here</button><a class="meta" href="${safeUrl(source.url)}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>`
           : `<a class="btn quiet" href="${safeUrl(source.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(source.name)} on YouTube</a>`).join('')}</div>` : ''}
-        ${eps.length ? `<h4>Official YouTube episodes</h4><div class="eps">${eps.map(e => `<a href="${safeUrl(https(e.url))}" target="_blank" rel="noopener noreferrer"><span class="shot"><img src="${safeUrl(https(e.thumbnail))}" alt="" loading="lazy"></span>${esc(e.title)}</a>`).join('')}</div>` : ''}
+        ${eps.length ? `<h4>Official YouTube episodes</h4><div class="eps">${eps.map(e => `<a href="${safeUrl(https(e.url))}" target="_blank" rel="noopener noreferrer"><span class="shot"><img src="${safeUrl(https(e.thumbnail))}" width="320" height="180" alt="" loading="lazy"></span>${esc(e.title)}</a>`).join('')}</div>` : ''}
       </section>` : ''}`;
     // The language select shows one value for the whole session: the same helper the
     // player uses (core.js: langForEpisode) decides it.
@@ -563,7 +563,7 @@ function readQueue() {
   if (ids.length && ids.join() !== now.ids.join()) {
     now.ids = ids;
     $('queue-count').textContent = `(${ids.length})`;
-    $('queue').innerHTML = ids.map((v, i) => `<button class="ep${i < 10 && !calm.matches ? ' deal" style="--i:' + i : ''}" data-ep="${i}" data-vid="${esc(v)}" data-n="${i + 1}"><span class="shot"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" loading="lazy"><em aria-hidden="true"><i></i><i></i><i></i></em></span><span><b>${esc(names.get(v) || `Video ${i + 1}`)}</b><small></small></span><i class="bar-ep"></i></button>`).join('');
+    $('queue').innerHTML = ids.map((v, i) => `<button class="ep${i < 10 && !calm.matches ? ' deal" style="--i:' + i : ''}" data-ep="${i}" data-vid="${esc(v)}" data-n="${i + 1}"><span class="shot"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" width="320" height="180" alt="" loading="lazy"><em aria-hidden="true"><i></i><i></i><i></i></em></span><span><b>${esc(names.get(v) || `Video ${i + 1}`)}</b><small></small></span><i class="bar-ep"></i></button>`).join('');
     $('queue').querySelectorAll('.ep').forEach(el => titlesFor.observe(el));
     now.marked = -1;
     if (now.asked > ids.length) toast(`This playlist has ${ids.length} videos, so there is no number ${now.asked}.`);
@@ -792,7 +792,7 @@ function renderHistory() {
     const image = isAni ? safeUrl(e.cover) : `https://i.ytimg.com/vi/${esc(e.vid)}/mqdefault.jpg`;
     const watched = (e.seen || []).includes(isAni ? episode : e.vid);
     const when = e.at ? new Date(e.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Unknown date';
-    return `<article class="past"><a href="#/watch/${e.id}/${episode}"><span class="shot"><img src="${image}" alt="" loading="lazy"><i style="width:${Math.min(100, e.dur ? e.time / e.dur * 100 : 0)}%"></i></span></a>
+    return `<article class="past"><a href="#/watch/${e.id}/${episode}"><span class="shot"><img src="${image}" width="320" height="180" alt="" loading="lazy"><i style="width:${Math.min(100, e.dur ? e.time / e.dur * 100 : 0)}%"></i></span></a>
       <div><a class="name" href="#/watch/${e.id}/${episode}">${esc(e.title)}</a><p class="meta">Episode ${episode}, ${watched ? 'finished' : `stopped at ${mmss(e.time || 0)} of ${mmss(e.dur || 0)}`}</p>
       <p class="meta">${when}${e.seen?.length ? `, ${e.seen.length} watched in total` : ''}</p></div>
       <button class="icon" data-drop="${e.id}" aria-label="Remove ${esc(e.title)} from history">×</button></article>`;

@@ -43,18 +43,16 @@
 <link rel="preconnect" href="https://ani.pm" crossorigin>
 <link rel="preload" href="fonts/dela-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/zen-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261224f">
-<link rel="stylesheet" href="polish.css?v=20261224f">
-<link rel="stylesheet" href="cinema.css?v=20261224f">
-<script defer src="core.js?v=20261224f"></script>
-<script defer src="app.js?v=20261224f"></script>
-<script defer src="fx.js?v=20261224f"></script>
-<script defer src="ui.js?v=20261224f"></script>
-<script defer src="home.js?v=20261224f"></script>
-<script defer src="watch.js?v=20261224f"></script>
-<script defer src="search.js?v=20261224f"></script>
-<script defer src="pages.js?v=20261224f"></script>
-<script defer src="main.js?v=20261224f"></script>
+<link rel="stylesheet" href="app.min.css?v=20261225b">
+<script defer src="core.js?v=20261225b"></script>
+<script defer src="app.js?v=20261225b"></script>
+<script defer src="fx.js?v=20261225b"></script>
+<script defer src="ui.js?v=20261225b"></script>
+<script defer src="home.js?v=20261225b"></script>
+<script defer src="watch.js?v=20261225b"></script>
+<script defer src="search.js?v=20261225b"></script>
+<script defer src="pages.js?v=20261225b"></script>
+<script defer src="main.js?v=20261225b"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -88,7 +86,14 @@
 <main id="main-content" tabindex="-1">
   <h1 class="sr">Tsugi: watch and track anime</h1>
   <section id="home">
-    <section class="hero" id="hero" aria-label="Trending now"></section>
+    <section class="hero" id="hero" aria-label="Trending now">
+      <div class="hero-placeholder">
+        <span class="eyebrow">TSUGI · ANIME DISCOVERY</span>
+        <h2>Discover your next anime.</h2>
+        <p>Explore trending titles, follow new episodes and keep your watchlist in one place.</p>
+        <a class="btn go" href="#/browse">Explore anime</a>
+      </div>
+    </section>
     <section class="cont" id="cont" aria-labelledby="cont-title" hidden>
       <div class="rail-head"><h2 id="cont-title">Continue watching</h2><a href="#/history">Watch history</a></div>
       <div class="cont-row" id="cont-row"></div>

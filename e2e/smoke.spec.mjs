@@ -20,6 +20,7 @@ function gqlBody(query, variables) {
   if (query.includes('airingSchedules')) return { data: { Page: { pageInfo: { hasNextPage: false }, airingSchedules: [] } } };
   if (query.includes('characters(perPage')) return { data: { Media: ANIME } };
   if (query.includes('Media(id:$id')) return { data: { Media: ANIME } };
+  if (query.includes('free:Page') || query.includes('trending:Page')) return { data: { free: { media: [ANIME] }, trending: { media: [ANIME] } } };
   if (query.includes('Page(')) return { data: { Page: { pageInfo: { hasNextPage: false }, media: [ANIME] } } };
   return { data: {} };
 }
@@ -109,9 +110,11 @@ test('watch page lists AniPM episodes and opens a playable one', async ({ page }
 
 test('an unavailable episode says so instead of changing the request', async ({ page }) => {
   await page.goto('/#/watch/21/3');
-  await page.locator('#queue .anipm-ep').nth(2).click();
-  await expect(page.locator('#toast')).toContainText('not available');
-  // the address still asks for episode 3
+  const unavailable = page.locator('#queue .anipm-ep').nth(2);
+  await expect(unavailable).toHaveClass(/unavailable/);
+  await expect(unavailable).toBeDisabled();
+  await expect(unavailable).toHaveAttribute('aria-label', /unavailable/);
+  // Unavailable episodes are deliberately disabled, and the shared URL is preserved.
   await expect(page).toHaveURL(/#\/watch\/21\/3$/);
 });
 
@@ -145,6 +148,7 @@ test('opening the details panel pauses, closing it resumes', async ({ page }) =>
 
 test('the watchlist survives a reload and can be emptied', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('#rows-home .card .add').first()).toBeVisible();
   await page.locator('#rows-home .card .add').first().click();
   await expect(page.locator('#list-count')).toHaveText('(1)');
   await page.reload();
@@ -152,7 +156,7 @@ test('the watchlist survives a reload and can be emptied', async ({ page }) => {
   await page.goto('/#/list');
   await expect(page.locator('#rows .row')).toHaveCount(1);
   await page.locator('#rows .r-del').click();
-  await expect(page.locator('#rows .msg')).toBeVisible();
+  await expect(page.locator('#rows .empty h3')).toHaveText('Your list is empty');
 });
 
 test('no resource is refused by the Content Security Policy', async ({ page }) => {
@@ -167,4 +171,29 @@ test('no resource is refused by the Content Security Policy', async ({ page }) =
   await page.waitForTimeout(800);
   violations.push(...await page.evaluate(() => window.__csp || []));
   expect(violations.filter(v => !v.includes('i.ytimg.com'))).toEqual([]);
+});
+
+
+test('responsive layout has no page-level horizontal overflow across all main routes', async ({ page }) => {
+  test.setTimeout(60_000);
+  const routes = ['#/', '#/browse', '#/week', '#/latest', '#/history', '#/list', '#/genres', '#/settings', '#/watch/21/1', '#/anime/21'];
+  for (const width of [360, 375, 390, 430, 768, 920, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of routes) {
+      await page.goto(`/${route}`);
+      const layout = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        offenders: [...document.body.querySelectorAll('*')].map(el => ({ tag: el.tagName, id: el.id, cls: typeof el.className === 'string' ? el.className.slice(0, 60) : '', left: Math.round(el.getBoundingClientRect().left), right: Math.round(el.getBoundingClientRect().right), width: Math.round(el.getBoundingClientRect().width) })).filter(x => x.right > innerWidth + 1 || x.left < -1).slice(0, 12),
+      }));
+      expect(layout.document, `document overflow at ${width}px on ${route}: ${JSON.stringify(layout)}`).toBeLessThanOrEqual(width);
+      expect(layout.body, `body overflow at ${width}px on ${route}: ${JSON.stringify(layout)}`).toBeLessThanOrEqual(width);
+      if (width <= 680) {
+        const nav = await page.locator('.top nav').evaluate(el => ({ left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }));
+        expect(nav.left).toBeGreaterThanOrEqual(0);
+        expect(nav.right).toBeLessThanOrEqual(width + 1);
+      }
+    }
+  }
 });

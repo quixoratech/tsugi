@@ -1,0 +1,254 @@
+/* Tsugi responsive/performance refinement — appended after the visual layers. */
+:root { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+html { overflow-x: clip; }
+body { width: 100%; min-width: 0; overflow-x: clip; }
+main, section, header, footer, .page, .stage, .hero, .grid, .filters { min-width: 0; }
+img, video, iframe { max-width: 100%; }
+
+/* Desktop header: allocate space instead of allowing the navigation to widen the page. */
+@media (min-width: 1321px) {
+  .top {
+    display: grid;
+    grid-template-columns: auto minmax(190px, 300px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px clamp(10px, 1.15vw, 18px);
+    padding-inline: clamp(20px, 2.4vw, 38px);
+  }
+  .top .search { min-width: 0; max-width: none; }
+  .top nav { min-width: 0; justify-content: center; gap: clamp(8px, .9vw, 14px); }
+  .top nav a { font-size: clamp(11px, .88vw, 13px); }
+  .top .tools { min-width: 0; gap: 6px; }
+  .top .tool { padding-inline: clamp(7px, .7vw, 11px); font-size: 12px; }
+}
+
+/* Tablet and phone header: fixed-width children are not allowed to force overflow. */
+@media (max-width: 1320px) {
+  .top { min-width: 0; }
+  .top .search { min-width: 0; }
+  .top nav { min-width: 0; max-width: 100%; }
+  .top .tools { min-width: 0; flex-wrap: wrap; }
+}
+
+/* Tablet header: two compact rows, never a single over-wide desktop strip. */
+@media (min-width: 681px) and (max-width: 1320px) {
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 16px;
+    align-items: center;
+  }
+  .top .brand { grid-column: 1; grid-row: 1; }
+  .top .tools { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+  .top .search { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: none; }
+  .top nav {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    justify-content: space-between;
+    gap: clamp(8px, 1.5vw, 18px);
+  }
+  .top nav a { min-width: 0; font-size: clamp(11px, 1.35vw, 14px); }
+}
+@media (min-width: 681px) and (max-width: 920px) {
+  .top nav .wide { display: none; }
+}
+
+/* Touch-first layout. Keep the primary destinations visible without a sideways nav bar. */
+@media (max-width: 680px) {
+  :root { --pad: 16px; }
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    padding: 12px var(--pad) 14px;
+    position: relative;
+  }
+  .top .brand { min-width: 0; font-size: 24px; }
+  .top .tools { margin: 0; gap: 6px; flex-wrap: nowrap; }
+  .top .tool { min-height: 40px; height: 40px; padding: 0 9px; font-size: 12px; }
+  .top .search { grid-column: 1 / -1; width: 100%; max-width: none; order: initial; }
+  .top .search input { height: 46px; }
+  .top nav {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 5px calc(6px + env(safe-area-inset-bottom));
+    gap: 2px;
+    overflow: hidden;
+    justify-content: space-around;
+    border-top: 1px solid var(--ui-line, var(--line));
+    background: var(--ui-glass-strong, var(--card));
+    -webkit-backdrop-filter: blur(10px) saturate(1.15);
+    backdrop-filter: blur(10px) saturate(1.15);
+  }
+  .top nav a {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding: 8px 1px;
+    margin: 0;
+    gap: 3px;
+    font-size: clamp(9px, 2.7vw, 11px);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .top nav a .g { font-size: 17px; line-height: 1.1; }
+  .top nav a > span:not(.g) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .top nav a::before { display: none; }
+  .top nav a::after { display: block; top: 0; bottom: auto; left: 20%; right: 20%; height: 2px; }
+  main { min-width: 0; width: 100%; }
+  .hero {
+    min-height: clamp(370px, 62svh, 490px);
+    padding: 28px var(--pad) 24px;
+    gap: 14px;
+    justify-content: flex-end;
+  }
+  .hero-text { width: 100%; max-width: 100%; }
+  .hero h2 { font-size: clamp(27px, 8vw, 38px); overflow-wrap: anywhere; }
+  .hero-desc { max-width: 60ch; font-size: 14px; line-height: 1.5; }
+  .hero-pick { width: 100%; max-width: 100%; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 2px 8px; scrollbar-width: none; }
+  .hero-pick::-webkit-scrollbar { display: none; }
+  .hero-pick button { flex: 0 0 42px; width: 42px; }
+  .hero-pick .hero-pause { flex: 0 0 42px; width: 42px; }
+  .air { min-width: 0; }
+  #air-list { max-width: 100%; overscroll-behavior-inline: contain; }
+  .rail, .cont-row, .eps, .tabs { max-width: 100%; overscroll-behavior-inline: contain; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .card { min-width: 0; }
+  .card h3, .meta, .page-intro p { overflow-wrap: anywhere; }
+  .page { width: 100%; padding: 22px var(--pad) 0; }
+  .page-intro { width: 100%; margin: 0 0 18px; padding: 16px; }
+  #browse .page-intro { margin: 16px 0 0; }
+  #browse .filters { margin: 12px 0 18px; padding: 12px; }
+  .filters { min-width: 0; gap: 12px; }
+  .tabs { width: 100%; }
+  .selects { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .selects select { width: 100%; min-width: 0; }
+  .slot { min-width: 0; grid-template-columns: 52px minmax(0, 1fr) 40px; gap: 8px 10px; }
+  .slot .name { min-width: 0; overflow-wrap: anywhere; }
+  .row { min-width: 0; }
+  .stage { width: 100%; min-width: 0; }
+  .screen { width: 100%; }
+  .queue { min-width: 0; max-width: 100%; }
+  .queue-head { min-width: 0; flex-wrap: wrap; }
+  .queue-head input { min-width: 0; max-width: 100%; }
+  .deck { min-width: 0; flex-wrap: wrap; }
+  .deck .btn, .deck select { max-width: 100%; }
+  .d-body, .d-main, .facts { min-width: 0; }
+  .recs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .site-footer { width: 100%; padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  footer { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  #toast { left: 12px; right: 12px; width: auto; max-width: none; bottom: calc(76px + env(safe-area-inset-bottom)); justify-content: space-between; }
+  #back-top { bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
+
+@media (min-width: 400px) and (max-width: 680px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 12px; }
+  .card h3 { font-size: 13px; }
+}
+
+@media (max-width: 380px) {
+  .top .tools .tool { padding-inline: 7px; font-size: 11px; }
+  .top .brand { font-size: 22px; }
+  .hero { min-height: 360px; }
+  .hero-pick button { flex-basis: 38px; width: 38px; }
+  .hero-pick .hero-pause { flex-basis: 38px; width: 38px; }
+  .recs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* High-density desktops: keep the main reading column and rails visually aligned. */
+@media (min-width: 1321px) {
+  #rows-home > section, .air-head, #air-list, .cont, .recent { max-width: 1600px; margin-inline: auto; }
+  .page { max-width: 1240px; }
+  .hero { min-width: 0; }
+}
+
+/* Reduced data and low-power devices should not pay for decorative blur or motion. */
+.lite .top nav { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lite .hero-art img { filter: none; transition: opacity 240ms linear; transform: none; }
+.lite .card, .lite .slot, .lite .row, .lite .past, .lite .resume { transition: none; }
+@media (max-width: 680px) {
+  .lite .top nav { background: var(--card); box-shadow: 0 -4px 16px rgb(0 0 0 / .16); }
+  .lite .hero-art img { transition: opacity 180ms linear; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
+
+/* A real first-paint hero keeps LCP independent of the first AniList response. */
+.hero-placeholder { position: relative; z-index: 2; width: min(100%, 640px); display: grid; gap: 12px; }
+.hero-placeholder .eyebrow { color: #8eeaf4; }
+.hero-placeholder h2 { font-size: clamp(30px, 4.5vw, 54px); line-height: 1.1; text-wrap: balance; }
+.hero-placeholder p { max-width: 54ch; color: #d5daf0; }
+.hero-placeholder .btn { justify-self: start; }
+.hero.fallback { background: radial-gradient(ellipse at 80% 20%, rgb(109 61 240 / .32), transparent 55%), linear-gradient(135deg, #10163c, #07091a 72%); }
+.hero-dot { display: block; width: 12px; height: 12px; border-radius: 50%; margin: 8px auto; background: var(--dot, var(--accent)); box-shadow: 0 0 0 3px rgb(255 255 255 / .12), 0 0 14px color-mix(in srgb, var(--dot, var(--accent)) 55%, transparent); }
+.hero-pick button[aria-pressed=true] .hero-dot { transform: scale(1.25); box-shadow: 0 0 0 4px rgb(255 255 255 / .15), 0 0 18px var(--dot, var(--accent)); }
+@media (max-width: 680px) {
+  .hero { min-height: clamp(380px, 62svh, 470px); padding-top: 170px; }
+  .hero-art { inset: 0 0 auto; height: 150px; }
+  .hero-art img { object-position: center 28%; }
+  .hero-art::after {
+    background: linear-gradient(to bottom, rgb(7 9 26 / .08), rgb(7 9 26 / .24) 42%, rgb(7 9 26 / .94) 100%);
+  }
+  .hero-text { width: 100%; }
+  .hero h2 { font-size: clamp(27px, 7.8vw, 36px); }
+  .hero-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-pick { align-items: center; min-height: 34px; }
+  .hero-pick button { flex: 0 0 34px; width: 34px; height: 34px; }
+  .hero-pick .hero-pause { flex-basis: 40px; width: 40px; height: 40px; }
+  .hero-pick button i { display: none; }
+  .hero-placeholder { gap: 10px; }
+  .hero-placeholder h2 { font-size: clamp(30px, 8.2vw, 38px); }
+  .hero-placeholder p { font-size: 14px; }
+}
+@media (max-width: 680px) {
+  /* The prose/settings page has a deliberate desktop left gutter; on phones it must
+     not combine that margin with a 100%-wide page box. */
+  .page.prose { width: auto; max-width: 760px; margin-inline: var(--pad); }
+  .site-footer { overflow: clip; }
+  .footer-orbit { right: 0; }
+}
+@media (max-width: 680px) {
+  /* The full-screen hero fades are decorative; on touch phones they delayed the LCP
+     image even after its network request had completed. Keep a short, cheap reveal. */
+  .hero-art img { transition: opacity 160ms linear; transform: none; }
+  .hero-text > * { animation: none !important; }
+}
+@media (max-width: 680px) {
+  .hero { padding-top: 132px; }
+  .hero-art { inset: 0 0 auto; height: 122px; }
+  .hero-art img {
+    inset: auto 14px 0 auto;
+    width: 72px;
+    height: 108px;
+    border-radius: 12px;
+    object-position: center 22%;
+    transform: none;
+  }
+  .hero-art::after {
+    background: radial-gradient(ellipse at 82% 40%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 45%),
+      linear-gradient(90deg, #07091a 0%, rgb(7 9 26 / .55) 52%, transparent 100%),
+      linear-gradient(to bottom, transparent 38%, #07091a 100%);
+  }
+  .hero-text { padding-right: 88px; }
+}
+
+@media (max-width: 680px) {
+  /* Keep the live title below the static first-paint heading's footprint, so a slow
+     catalogue response cannot replace a fast LCP with a later, larger heading. */
+  .hero-text h2 { font-size: clamp(24px, 7vw, 29px); -webkit-line-clamp: 2; }
+}
