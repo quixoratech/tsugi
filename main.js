@@ -1,4 +1,5 @@
 'use strict';
+/* global setDataSaver, dataSaver */
 /* ---------- Routing and events ----------
 
    Loaded last. Every other script has already declared the globals used here:
@@ -193,6 +194,7 @@ document.addEventListener('click', ev => {
   else if ('undo' in d) { undo?.(); $('toast').textContent = ''; }
   else if ('close' in d) closeDetail();
   else if ('clear' in d) { $('q').value = ''; location.hash = '#/browse'; }
+  else if ('datasaver' in d) setDataSaver(!dataSaver);
   else if (d.retry) RETRY[d.retry]?.();
 });
 
@@ -275,3 +277,7 @@ $('boot').remove();
     await caches.delete('tsugi-files');
   } catch { /* not available here, so nothing was installed */ }
 })();
+
+// Network state feedback is event-driven and makes offline/API failures easier to diagnose.
+addEventListener('offline', () => toast('You are offline. Saved catalogue data may still be available.'));
+addEventListener('online', () => toast('Connection restored. Reload a page to refresh its data.'));

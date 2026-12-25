@@ -7,38 +7,23 @@ let heroItems = [], heroAt = 0, heroTimer = 0, heroPaused = calm.matches, heroHe
 const heroArt = m => (innerWidth < 681
   ? (m.coverImage.medium || m.coverImage.large)
   : (m.bannerImage || m.coverImage.extraLarge || m.coverImage.large));
-/* Five is all the spotlight shows; asking for ten made the first request twice as big. */
+/* One compact request supplies the first hero and its carousel alternatives. This
+   avoids a second sequential round-trip for the same trending dataset. */
 async function loadHero() {
   const box = $('hero');
-  // A single-record request paints the first spotlight quickly. The remaining
-  // carousel entries are fetched separately after the first item is on screen.
   try {
-    await instant(`query{Page(perPage:1){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
-      const first = Page.media.find(m => safeUrl(heroArt(m)));
-      if (!first) return;
-      heroItems = [first];
-      known.set(first.id, first);
+    await instant(`query{Page(perPage:5){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
+      const items = Page.media.filter(m => safeUrl(heroArt(m))).slice(0, 5);
+      if (!items.length) return;
+      heroItems = items;
+      heroItems.forEach(m => known.set(m.id, m));
+      heroAt = Math.min(heroAt, heroItems.length - 1);
       renderHeroItems();
     });
-    if (heroItems.length) loadHeroExtras();
   } catch {
     // Keep the useful, static discovery panel in place when AniList is unavailable.
     box.classList.add('fallback');
   }
-}
-
-async function loadHeroExtras() {
-  try {
-    await instant(`query{Page(perPage:5){media(type:ANIME,isAdult:false,sort:TRENDING_DESC,status_in:[RELEASING,FINISHED]){${CARD} bannerImage description(asHtml:false)}}}`, {}, ({ Page }) => {
-      const items = Page.media.filter(m => safeUrl(heroArt(m))).slice(0, 5);
-      if (items.length <= heroItems.length) return;
-      const activeId = heroItems[heroAt]?.id;
-      heroItems = items;
-      heroItems.forEach(m => known.set(m.id, m));
-      heroAt = Math.max(0, heroItems.findIndex(m => m.id === activeId));
-      renderHeroItems();
-    });
-  } catch { /* the first spotlight remains usable without the extra carousel items */ }
 }
 
 function renderHeroItems() {

@@ -335,6 +335,11 @@ test('the app boots and its main flows work without a browser engine', { skip: !
     assert.equal(store.get('tsugi-motion'), 'calm');
     assert.equal(document.querySelector('[data-motion-set="calm"]').getAttribute('aria-pressed'), 'true');
 
+    fire(document.querySelector('[data-datasaver]'), 'click');
+    await wait(60);
+    assert.equal(document.documentElement.classList.contains('data-saver'), true);
+    assert.equal(store.get('tsugi-datasaver'), '1', 'data saver is remembered');
+
     // Clearing recently viewed empties the rail and the saved list.
     fire(document.querySelector('[data-recent-clear]'), 'click');
     await wait(80);

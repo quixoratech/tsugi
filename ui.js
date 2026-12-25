@@ -17,6 +17,22 @@ const PRESSABLE = '.card, .btn, .tool, .icon, .add, .quick, .tabs button, .seg b
 /* ---------- Saved preferences ---------- */
 
 let uiDensity = TsugiCore.parseDensity(store.get(KEYS.density));
+let dataSaver = store.get('tsugi-datasaver') === '1';
+
+function applyDataSaver() {
+  document.documentElement.classList.toggle('data-saver', dataSaver);
+  document.querySelectorAll('[data-datasaver]').forEach(b => b.setAttribute('aria-pressed', String(dataSaver)));
+  const note = $('datasaver-note');
+  if (note) note.textContent = dataSaver
+    ? 'On: fewer decorative effects and lighter image loading behaviour.'
+    : 'Off: automatic low-power mode still protects slower devices.';
+}
+function setDataSaver(next) {
+  dataSaver = !!next;
+  store.set('tsugi-datasaver', dataSaver ? '1' : '0');
+  applyDataSaver();
+  toast(dataSaver ? 'Data saver enabled' : 'Data saver disabled');
+}
 
 function applyPrefs() {
   const root = document.documentElement;
@@ -25,6 +41,7 @@ function applyPrefs() {
   document.querySelectorAll('[data-density-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.densitySet === uiDensity)));
   document.querySelectorAll('[data-motion-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.motionSet === motion.mode)));
   syncDensityNote();
+  applyDataSaver();
 }
 function syncDensityNote() {
   const note = $('density-note');
@@ -49,6 +66,7 @@ function setDensity(next) {
 function resetPrefs() {
   motion.set('full');
   uiDensity = 'comfortable';
+  dataSaver = false;
   applyPrefs();
 }
 function setMotionLevel(next) {

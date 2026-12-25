@@ -35,6 +35,7 @@
     recent: 'tsugi-recent-v1',
     motion: 'tsugi-motion',
     density: 'tsugi-density',
+    datasaver: 'tsugi-datasaver',
   };
 
   const LIST_DOC = { app: 'tsugi', version: 1 };

@@ -155,12 +155,12 @@ function metaLine(m) {
   const bits = [FORMATS[m.format], m.seasonYear, m.episodes > 1 && `${m.episodes} eps`, m.averageScore && `${m.averageScore}%`];
   return bits.filter(Boolean).join(', ');
 }
-function card(m) {
+function card(m, priority = false) {
   known.set(m.id, m);
   const watchable = sources(m).length;
   // Quick actions: the poster opens details, ▶ starts watching, + saves it.
   return `<article class="card"><a href="#/anime/${m.id}">
-    <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.large)}" width="220" height="330" alt="" loading="lazy" decoding="async">${watchable ? '<span class="plays">▶ Full episodes</span>' : ''}${m.averageScore ? `<span class="score" aria-hidden="true">${m.averageScore}%</span>` : ''}</div>
+    <div class="cover" style="--c:${color(m.coverImage.color)}"><img src="${safeUrl(m.coverImage.medium || m.coverImage.large)}" width="220" height="330" alt="" loading="${priority ? 'eager' : 'lazy'}" fetchpriority="${priority ? 'high' : 'low'}" decoding="async">${watchable ? '<span class="plays">▶ Full episodes</span>' : ''}${m.averageScore ? `<span class="score" aria-hidden="true">${m.averageScore}%</span>` : ''}</div>
     <h3>${esc(nameOf(m))}</h3><p class="meta">${esc(metaLine(m))}</p></a>
     ${watchable ? `<a class="quick" href="#/watch/${m.id}" aria-label="Start watching ${esc(nameOf(m))}"><span aria-hidden="true">▶</span></a>` : ''}
     <button class="add" data-add="${m.id}" aria-label="Add ${esc(nameOf(m))} to your list">+</button></article>`;
@@ -204,7 +204,7 @@ const GRID_QUERY = `query($page:Int,$perPage:Int,$q:String,$sort:[MediaSort],$se
       Page(page:$page,perPage:$perPage){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,search:$q,sort:$sort,season:$season,seasonYear:$year,genre:$genre,format:$format,licensedById_in:$licensed){${CARD}}}}`;
 
 function gridVars(at) {
-  const vars = { page: at, perPage: PER_PAGE, ...(filters.q ? { q: filters.q, sort: ['SEARCH_MATCH'] } : TABS[filters.tab].vars) };
+  const vars = { page: at, perPage: innerWidth < 681 ? 18 : PER_PAGE, ...(filters.q ? { q: filters.q, sort: ['SEARCH_MATCH'] } : TABS[filters.tab].vars) };
   if (filters.genre) vars.genre = filters.genre;
   if (filters.format) vars.format = filters.format;
   if (filters.year && !vars.year) vars.year = +filters.year;
@@ -232,28 +232,29 @@ async function loadGrid(append) {
   more.textContent = 'Loading…';
   if (!append) {
     more.hidden = true;
-    grid.innerHTML = '<div class="card skel"><div class="cover"></div></div>'.repeat(12);
+    grid.innerHTML = '<div class="card skel"><div class="cover"></div></div>'.repeat(innerWidth < 681 ? 6 : 12);
   }
   // Search looks through everything, so the tab's season and sort do not apply to it.
   const vars = gridVars(page);
   try {
-    const { Page } = await gql(GRID_QUERY, vars);
-    if (run !== runId) return;
-    if (!append) grid.innerHTML = '';
-    // Rankings can shift between pages, which would repeat a title.
-    const seen = new Set([...grid.querySelectorAll('[data-add]')].map(b => +b.dataset.add));
-    const items = Page.media.filter(m => !seen.has(m.id) && (filters.q || filters.tab !== 'free' || sources(m).length));
-    grid.insertAdjacentHTML('beforeend', items.map(card).join(''));
-    reveal(grid);
-    more.hidden = !Page.pageInfo.hasNextPage;
-    morePage = !!Page.pageInfo.hasNextPage;
-    if (!grid.children.length) msg.innerHTML = emptyState({
-      glyph: '⌕',
-      title: 'No anime matches',
-      text: 'Try a different spelling, or clear a filter or two.',
-      actions: [{ label: 'Clear search and filters', act: 'clear' }, { label: 'Back to trending', href: '#/browse' }],
+    await instant(GRID_QUERY, vars, ({ Page }) => {
+      if (run !== runId) return;
+      if (!append) grid.innerHTML = '';
+      // Rankings can shift between pages, which would repeat a title.
+      const seen = new Set([...grid.querySelectorAll('[data-add]')].map(b => +b.dataset.add));
+      const items = Page.media.filter(m => !seen.has(m.id) && (filters.q || filters.tab !== 'free' || sources(m).length));
+      grid.insertAdjacentHTML('beforeend', items.map((m, i) => card(m, !append && i < (innerWidth < 681 ? 3 : 4))).join(''));
+      reveal(grid);
+      more.hidden = !Page.pageInfo.hasNextPage;
+      morePage = !!Page.pageInfo.hasNextPage;
+      if (!grid.children.length) msg.innerHTML = emptyState({
+        glyph: '⌕',
+        title: 'No anime matches',
+        text: 'Try a different spelling, or clear a filter or two.',
+        actions: [{ label: 'Clear search and filters', act: 'clear' }, { label: 'Back to trending', href: '#/browse' }],
+      });
+      refreshMarks();
     });
-    refreshMarks();
   } catch (err) {
     if (run !== runId) return;
     if (append) page--; else grid.innerHTML = '';

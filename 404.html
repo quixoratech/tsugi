@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Same policy as index.html and vercel.json (tests/csp.test.js keeps them in sync). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pndCqnEvZcramdz0UuYpour0t/u7m2iDeXtQqbCLs0c=' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6luASg411oz0DXrWYWJ+zKB53zrGDfA8sxKAT6XmNB0=' 'sha256-pndCqnEvZcramdz0UuYpour0t/u7m2iDeXtQqbCLs0c=' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#07091a">
 <meta name="robots" content="noindex">
@@ -29,7 +29,7 @@
     if (navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 || net.saveData || /2g|3g/.test(net.effectiveType || '')) document.documentElement.classList.add('lite');
   }
 </script>
-<link rel="stylesheet" href="app.min.css?v=20261225b">
+<link rel="stylesheet" href="app.min.css?v=20261225e">
 <style>
   .notfound { min-height: 70vh; display: flex; align-items: center; justify-content: center; padding: 32px 20px; }
   .notfound-card { max-width: 34em; text-align: left; }

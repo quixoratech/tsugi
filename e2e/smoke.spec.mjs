@@ -87,16 +87,36 @@ test('home page renders the hero and rows from stubbed AniList data', async ({ p
   await expect(page.locator('#hero .hero-text h2')).toHaveText('One Piece');
   await expect(page.locator('#rows-home .card').first()).toBeVisible();
   await expect(page.locator('#boot')).toHaveCount(0);
+  const triangle = await page.locator('.card').first().evaluate(el => {
+    const quick = document.createElement('a'); quick.className = 'quick'; quick.innerHTML = '<span>▶</span>'; el.append(quick);
+    const css = getComputedStyle(quick.querySelector('span'));
+    return { width: css.width, height: css.height, borderLeftWidth: css.borderLeftWidth, borderLeftStyle: css.borderLeftStyle };
+  });
+  expect(triangle).toMatchObject({ width: '10px', height: '14px', borderLeftWidth: '10px', borderLeftStyle: 'solid' });
 });
 
 test('browse keeps its filters in the address and restores them', async ({ page }) => {
   await page.goto('/#/browse?genre=Action&year=2026');
   await expect(page.locator('#genre')).toHaveValue('Action');
   await expect(page.locator('#year')).toHaveValue('2026');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#tabs')).toHaveCSS('min-width', '0px');
+  await expect(page.locator('#genre')).toHaveCSS('min-width', '0px');
   await page.locator('#tabs button', { hasText: 'Top rated' }).click();
   await expect.poll(() => page.url()).toContain('tab=top');
   await page.reload();
   await expect(page.locator('#genre')).toHaveValue('Action');
+});
+
+test('settings Data Saver persists and updates the rendering profile', async ({ page }) => {
+  await page.goto('/#/settings');
+  const toggle = page.locator('[data-datasaver]');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveClass(/data-saver/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/data-saver/);
 });
 
 test('watch page lists AniPM episodes and opens a playable one', async ({ page }) => {

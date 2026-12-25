@@ -6,7 +6,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-pndCqnEvZcramdz0UuYpour0t/u7m2iDeXtQqbCLs0c=' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-6luASg411oz0DXrWYWJ+zKB53zrGDfA8sxKAT6XmNB0=' 'sha256-pndCqnEvZcramdz0UuYpour0t/u7m2iDeXtQqbCLs0c=' https://www.youtube.com https://ani.pm; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://graphql.anilist.co https://ani.pm https://www.youtube.com https://www.youtube-nocookie.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ani.pm; media-src 'self' blob: data: https://ani.pm; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'"
         },
         {
           "key": "X-Content-Type-Options",

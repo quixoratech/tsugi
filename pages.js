@@ -163,6 +163,10 @@ const TEXT = {
 TEXT.settings = `<h2>Settings</h2>
   <p>Two choices, saved in this browser only. Tsugi has no account, so nothing here is sent anywhere.</p>
   <div class="prefs">
+    <div class="pref-row">
+      <div><h3>Data saver</h3><p id="datasaver-note">Automatic low-power mode still protects slower devices.</p></div>
+      <div class="seg" role="group" aria-label="Data saver"><button type="button" data-datasaver aria-pressed="false">Toggle</button></div>
+    </div>
     <div>
       <h3>Animation</h3>
       <p id="motion-note"></p>
